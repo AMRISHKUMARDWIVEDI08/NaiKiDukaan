@@ -2,7 +2,7 @@
  * PaymentSheet — USDC payment flow with Transfer-log verification.
  *
  * Security rules:
- * 1. BARBER_ADDRESS from VITE_BARBER_WALLET_ADDRESS — never hardcoded.
+ * 1. BARBER_ADDRESS from src/lib/merchant.ts (.env value, with a public-address fallback).
  * 2. Amount parsed via parseAmount() — no manual parseUnits.
  * 3. USDC contract from getUsdc() in @/onchain-facts — never hardcoded.
  * 4. "Payment Confirmed" only shown after:
@@ -15,6 +15,7 @@
  * 9. No transaction on page load, connect, refresh, or test.
  */
 
+import { MERCHANT_ADDRESS } from '@/lib/merchant'
 import { useLang } from '@/lib/langContext'
 import { useCallback, useState, useEffect } from 'react'
 import { useAccount, useWriteContract, useWaitForTransactionReceipt, useSwitchChain, useConfig } from 'wagmi'
@@ -37,7 +38,7 @@ const ARC_EXPLORER = 'https://explorer.testnet.arc.io'
 const POLL_INTERVAL_MS  = 1_000
 const POLL_RETRY_COUNT  = 90
 
-const BARBER_ADDRESS = import.meta.env.VITE_BARBER_WALLET_ADDRESS as string | undefined
+const BARBER_ADDRESS: string | undefined = MERCHANT_ADDRESS
 
 // Standalone Arc Testnet client for Transfer-log verification.
 // Always calls rpc.testnet.arc.io directly — CORS allows both Netlify domains.

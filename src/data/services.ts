@@ -3,7 +3,8 @@
  * Prices are decimal strings with at most 2 decimals; the cart sums them in
  * cents and the payment sheet converts to 6-decimal USDC base units.
  * Durations are intentionally omitted until the owner confirms them.
- * Images reuse the existing local illustrations; unique photography is a TODO.
+ * Services with their own artwork use /images/services/<id>.webp; the rest still
+ * reuse the older shared SVG illustrations.
  */
 import type { Service } from '@/types'
 
@@ -14,7 +15,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.50',
     icon: 'scissors',
     category: 'core',
-    image: '/images/services/classic-haircut.svg',
+    image: '/images/services/baal-katna.webp',
     description: 'Classic haircut with a neat, clean finish.',
     inclusions: ['Haircut', 'Comb-out & finish'],
   },
@@ -24,7 +25,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.30',
     icon: 'scissors',
     category: 'core',
-    image: '/images/services/beard-trim.svg',
+    image: '/images/services/daadhi-setting.webp',
     description: 'Beard trimmed and shaped with sharp, clean lines.',
     inclusions: ['Beard trim', 'Line-up'],
   },
@@ -34,7 +35,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.40',
     icon: 'scissors',
     category: 'core',
-    image: '/images/services/hair-treatment.svg',
+    image: '/images/services/desi-champi.webp',
     description: 'Relaxing head massage to melt the day away.',
     inclusions: ['Oil head massage', 'Neck & shoulder relief'],
   },
@@ -44,7 +45,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.25',
     icon: 'scissors',
     category: 'core',
-    image: '/images/services/kids-haircut.svg',
+    image: '/images/services/bacchon-ke-baal.webp',
     description: 'Gentle, patient haircut for little ones.',
     inclusions: ['Kids haircut', 'Comb-out'],
   },
@@ -54,7 +55,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.20',
     icon: 'scissors',
     category: 'core',
-    image: '/images/services/hot-towel-shave.svg',
+    image: '/images/services/clean-shave.webp',
     description: 'Smooth, close shave.',
     inclusions: ['Lather', 'Razor shave', 'Aftershave'],
   },
@@ -64,7 +65,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.60',
     icon: 'scissors',
     category: 'desi',
-    image: '/images/services/hair-styling.svg',
+    image: '/images/services/shahrukh-cut.webp',
     description: 'The Shahrukh look, cut your way. A popular desi style.',
     inclusions: ['Style haircut', 'Finishing'],
   },
@@ -74,7 +75,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.60',
     icon: 'scissors',
     category: 'desi',
-    image: '/images/services/classic-haircut.svg',
+    image: '/images/services/govinda-cut.webp',
     description: 'The Govinda look, cut your way. A popular desi style.',
     inclusions: ['Style haircut', 'Finishing'],
   },

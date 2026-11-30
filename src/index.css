@@ -154,7 +154,7 @@ img {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Harmonise the illustrated service imagery with the obsidian / platinum palette */
-img[src^="/images/services/"] {
+/* Harmonise the older SVG illustrations with the palette; real artwork (png/jpg) keeps its colours */
+img[src^="/images/services/"][src$=".svg"] {
   filter: grayscale(0.88) contrast(1.06) brightness(0.96);
 }

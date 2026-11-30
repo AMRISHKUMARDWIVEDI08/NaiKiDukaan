@@ -5,9 +5,11 @@
 
 import { AlertCircle } from 'lucide-react'
 
-const BARBER_ADDRESS = import.meta.env.VITE_BARBER_WALLET_ADDRESS as string | undefined
+import { MERCHANT_ADDRESS } from '@/lib/merchant'
+
+const BARBER_ADDRESS: string | undefined = MERCHANT_ADDRESS
 const barberConfigured =
-  Boolean(BARBER_ADDRESS) && BARBER_ADDRESS!.startsWith('0x') && BARBER_ADDRESS!.length === 42
+  Boolean(BARBER_ADDRESS) && BARBER_ADDRESS.startsWith('0x') && BARBER_ADDRESS.length === 42
 
 export function SetupBanner() {
   if (barberConfigured) return null
