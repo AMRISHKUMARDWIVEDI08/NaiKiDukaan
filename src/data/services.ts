@@ -3,8 +3,7 @@
  * Prices are decimal strings with at most 2 decimals; the cart sums them in
  * cents and the payment sheet converts to 6-decimal USDC base units.
  * Durations are intentionally omitted until the owner confirms them.
- * Services with their own artwork use /images/services/<id>.webp; the rest still
- * reuse the older shared SVG illustrations.
+ * Every service uses its own artwork at /images/services/<id>.webp (1280x956).
  */
 import type { Service } from '@/types'
 
@@ -85,7 +84,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.50',
     icon: 'scissors',
     category: 'desi',
-    image: '/images/services/skin-fade.svg',
+    image: '/images/services/army-cut.webp',
     description: 'The Army look, cut your way. A popular desi style.',
     inclusions: ['Style haircut', 'Finishing'],
   },
@@ -95,7 +94,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.70',
     icon: 'scissors',
     category: 'desi',
-    image: '/images/services/hair-styling.svg',
+    image: '/images/services/rajnikant-cut.webp',
     description: 'The Rajnikant look, cut your way. A popular desi style.',
     inclusions: ['Style haircut', 'Finishing'],
   },
@@ -105,7 +104,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.55',
     icon: 'scissors',
     category: 'desi',
-    image: '/images/services/cut-beard-combo.svg',
+    image: '/images/services/nirahua-cut.webp',
     description: 'The Nirahua look, cut your way. A popular desi style.',
     inclusions: ['Style haircut', 'Finishing'],
   },
@@ -115,7 +114,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.75',
     icon: 'scissors',
     category: 'desi',
-    image: '/images/services/skin-fade.svg',
+    image: '/images/services/honey-singh-cut.webp',
     description: 'The Honey Singh look, cut your way. A popular desi style.',
     inclusions: ['Style haircut', 'Finishing'],
   },
@@ -125,7 +124,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.65',
     icon: 'scissors',
     category: 'desi',
-    image: '/images/services/beard-trim.svg',
+    image: '/images/services/modi-cut.webp',
     description: 'The Modi look, cut your way. A popular desi style.',
     inclusions: ['Style haircut', 'Finishing'],
   },
@@ -135,7 +134,7 @@ export const USDC_SERVICES: Service[] = [
     price: '0.99',
     icon: 'scissors',
     category: 'combo',
-    image: '/images/services/cut-beard-combo.svg',
+    image: '/images/services/nukkad-grooming-combo.webp',
     description: 'Baal + Daadhi + Champi in one value combo.',
     inclusions: ['Haircut', 'Beard trim', 'Head massage'],
   },
@@ -145,7 +144,7 @@ export const USDC_SERVICES: Service[] = [
     price: '1.50',
     icon: 'scissors',
     category: 'combo',
-    image: '/images/services/hair-treatment.svg',
+    image: '/images/services/full-desi-makeover.webp',
     description: 'The complete nukkad treatment, head to toe.',
     inclusions: ['Haircut', 'Beard trim', 'Head massage', 'Clean finish'],
   },
