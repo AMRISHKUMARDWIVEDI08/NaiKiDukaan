@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#143A31"/>
+      <stop offset="50%" style="stop-color:#1a4a3e"/>
+      <stop offset="100%" style="stop-color:#0a1e18"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="72%" cy="25%" r="45%">
+      <stop offset="0%" style="stop-color:#c69a4b;stop-opacity:0.32"/>
+      <stop offset="100%" style="stop-color:#c69a4b;stop-opacity:0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="20%" cy="70%" r="40%">
+      <stop offset="0%" style="stop-color:#c69a4b;stop-opacity:0.12"/>
+      <stop offset="100%" style="stop-color:#c69a4b;stop-opacity:0"/>
+    </radialGradient>
+    <linearGradient id="skinM" x1="0%" y1="0%" x2="20%" y2="100%">
+      <stop offset="0%" style="stop-color:#c88a60"/>
+      <stop offset="100%" style="stop-color:#a87040"/>
+    </linearGradient>
+    <linearGradient id="skinF" x1="0%" y1="0%" x2="20%" y2="100%">
+      <stop offset="0%" style="stop-color:#e0a878"/>
+      <stop offset="100%" style="stop-color:#c8906a"/>
+    </linearGradient>
+    <linearGradient id="hairDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a0e06"/>
+      <stop offset="100%" style="stop-color:#0c0804"/>
+    </linearGradient>
+    <linearGradient id="hairLight" x1="0%" y1="0%" x2="15%" y2="100%">
+      <stop offset="0%" style="stop-color:#2a1808"/>
+      <stop offset="60%" style="stop-color:#1e1004"/>
+      <stop offset="100%" style="stop-color:#140c02"/>
+    </linearGradient>
+    <filter id="blur6"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="blur3"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+
+  <!-- Rich salon background -->
+  <rect width="400" height="320" fill="url(#bg)"/>
+  <rect width="400" height="320" fill="url(#glow1)"/>
+  <rect width="400" height="320" fill="url(#glow2)"/>
+
+  <!-- Background salon environment -->
+  <!-- Ceiling lights glow -->
+  <ellipse cx="200" cy="0" rx="200" ry="80" fill="rgba(198,154,75,0.10)" filter="url(#blur6)"/>
+  <ellipse cx="80" cy="0" rx="60" ry="40" fill="rgba(255,255,255,0.06)" filter="url(#blur6)"/>
+  <ellipse cx="320" cy="0" rx="60" ry="40" fill="rgba(255,255,255,0.06)" filter="url(#blur6)"/>
+
+  <!-- Two people — male + female, premium salon setting, side by side -->
+
+  <!-- ── FEMALE client (left) getting hair styled ── -->
+  <!-- Cape/gown -->
+  <path d="M38 230 Q60 220 95 216 Q128 220 150 230 L152 300 L36 300 Z" fill="rgba(240,235,228,0.75)"/>
+  <!-- Torso -->
+  <ellipse cx="95" cy="260" rx="55" ry="28" fill="rgba(20,14,8,0.6)"/>
+  <!-- Neck -->
+  <rect x="83" y="208" width="24" height="20" rx="8" fill="url(#skinF)"/>
+  <!-- Head -->
+  <ellipse cx="95" cy="168" rx="46" ry="52" fill="url(#skinF)"/>
+  <!-- Long flowing hair (female) — the beauty reference -->
+  <!-- Hair body -->
+  <path d="M50 168 Q48 130 55 112 Q62 96 78 86 Q88 80 95 78 Q102 80 112 86 Q128 96 135 112 Q142 130 140 168 L130 250 Q110 265 95 265 Q80 265 60 250 Z" fill="url(#hairLight)"/>
+  <!-- Hair highlights / waves -->
+  <path d="M58 140 Q62 160 60 190 Q62 215 65 240" stroke="rgba(50,28,12,0.45)" stroke-width="2" fill="none"/>
+  <path d="M130 140 Q128 160 130 190 Q128 215 125 240" stroke="rgba(50,28,12,0.35)" stroke-width="2" fill="none"/>
+  <path d="M65 120 Q68 145 66 175" stroke="rgba(55,30,14,0.3)" stroke-width="1.5" fill="none"/>
+  <!-- Top hair shine line -->
+  <path d="M68 96 Q82 88 95 86 Q108 88 122 96" stroke="rgba(70,40,16,0.55)" stroke-width="2" fill="none"/>
+  <path d="M62 108 Q78 100 95 98 Q112 100 128 108" stroke="rgba(65,36,14,0.4)" stroke-width="1.5" fill="none"/>
+  <!-- Ear -->
+  <ellipse cx="50" cy="173" rx="9" ry="12" fill="url(#skinF)"/>
+  <!-- Face details — elegant female features -->
+  <!-- Eyes -->
+  <ellipse cx="80" cy="158" rx="8" ry="6.5" fill="rgba(255,255,255,0.9)"/>
+  <ellipse cx="110" cy="157" rx="8" ry="6.5" fill="rgba(255,255,255,0.9)"/>
+  <ellipse cx="81" cy="159" rx="5.5" ry="4.5" fill="rgba(60,35,15,0.92)"/>
+  <ellipse cx="111" cy="158" rx="5.5" ry="4.5" fill="rgba(60,35,15,0.92)"/>
+  <ellipse cx="79" cy="157" rx="2" ry="1.8" fill="rgba(255,255,255,0.6)"/>
+  <ellipse cx="109" cy="156" rx="2" ry="1.8" fill="rgba(255,255,255,0.6)"/>
+  <!-- Eyebrows — arched, elegant -->
+  <path d="M70 148 Q79 143 90 146" stroke="rgba(22,12,5,0.88)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M100 145 Q111 143 120 148" stroke="rgba(22,12,5,0.88)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <!-- Nose fine -->
+  <path d="M94 162 Q91 170 88 173 Q93 175 95 174 Q97 175 102 173 Q99 170 96 162Z" fill="rgba(195,135,85,0.5)"/>
+  <!-- Lips -->
+  <path d="M80 182 Q88 187 95 186 Q102 187 110 182" stroke="rgba(175,80,65,0.7)" stroke-width="2" stroke-linecap="round" fill="rgba(175,80,65,0.15)"/>
+
+  <!-- ── MALE client (right) fresh cut ── -->
+  <!-- Cape -->
+  <path d="M255 230 Q278 222 312 218 Q346 222 368 230 L370 300 L252 300 Z" fill="rgba(238,234,226,0.72)"/>
+  <!-- Torso -->
+  <ellipse cx="312" cy="262" rx="55" ry="26" fill="rgba(20,14,8,0.65)"/>
+  <!-- Neck -->
+  <rect x="300" y="208" width="24" height="22" rx="8" fill="url(#skinM)"/>
+  <!-- Head — confident 3/4 angle -->
+  <ellipse cx="312" cy="163" rx="50" ry="56" fill="url(#skinM)"/>
+  <!-- Short clean hair -->
+  <path d="M262 168 Q263 130 275 115 Q286 102 298 96 Q308 91 312 90 Q316 91 326 96 Q338 102 349 115 Q361 130 362 168 Q355 145 312 142 Q269 145 262 168Z" fill="url(#hairDark)"/>
+  <!-- Hair texture — clean cut lines -->
+  <path d="M278 108 Q294 100 312 98 Q330 100 346 108" stroke="rgba(28,14,5,0.8)" stroke-width="2.5" fill="none"/>
+  <path d="M275 120 Q293 112 312 110 Q331 112 349 120" stroke="rgba(25,12,4,0.55)" stroke-width="2" fill="none"/>
+  <!-- Fade line on side -->
+  <path d="M262 168 Q265 155 270 148" stroke="rgba(20,10,4,0.4)" stroke-width="3" fill="none" filter="url(#blur3)"/>
+  <path d="M362 168 Q359 155 354 148" stroke="rgba(20,10,4,0.4)" stroke-width="3" fill="none" filter="url(#blur3)"/>
+  <!-- Short beard -->
+  <path d="M268 175 Q266 192 272 208 Q282 222 312 225 Q342 222 352 208 Q358 192 356 175 Q345 182 325 185 Q318 186 312 186 Q306 186 299 185 Q282 182 268 175Z" fill="rgba(20,12,6,0.7)"/>
+  <!-- Beard highlight -->
+  <path d="M278 180 Q294 176 312 175 Q330 176 346 180" stroke="rgba(35,20,8,0.45)" stroke-width="1.5" fill="none"/>
+  <!-- Mustache -->
+  <path d="M294 172 Q304 177 312 175 Q320 177 330 172" fill="rgba(20,12,6,0.7)" stroke="rgba(14,7,2,0.6)" stroke-width="1"/>
+  <!-- Face features -->
+  <ellipse cx="295" cy="148" rx="8" ry="6.5" fill="rgba(255,255,255,0.9)"/>
+  <ellipse cx="325" cy="147" rx="8" ry="6.5" fill="rgba(255,255,255,0.88)"/>
+  <ellipse cx="296" cy="149" rx="5.5" ry="4.5" fill="rgba(50,28,10,0.92)"/>
+  <ellipse cx="326" cy="148" rx="5.5" ry="4.5" fill="rgba(50,28,10,0.92)"/>
+  <ellipse cx="294" cy="147" rx="2" ry="1.8" fill="rgba(255,255,255,0.65)"/>
+  <ellipse cx="324" cy="146" rx="2" ry="1.8" fill="rgba(255,255,255,0.65)"/>
+  <path d="M283 136 Q294 131 306 133" stroke="rgba(18,10,4,0.9)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <path d="M318 132 Q330 130 341 136" stroke="rgba(18,10,4,0.9)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <!-- Nose -->
+  <path d="M310 152 Q307 162 303 165 Q308 168 312 167 Q316 168 321 165 Q317 162 314 152Z" fill="rgba(175,105,60,0.55)"/>
+  <!-- Slight smile -->
+  <path d="M296 178 Q304 183 312 182 Q320 183 328 178" stroke="rgba(155,85,48,0.65)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+
+  <!-- Gold dividing line between the two subjects -->
+  <line x1="195" y1="80" x2="195" y2="300" stroke="rgba(198,154,75,0.08)" stroke-width="1" stroke-dasharray="4 8"/>
+
+  <!-- "For Everyone" tagline area — ambient salon brand feel -->
+  <!-- Subtle bokeh circles (out of focus light in a real salon) -->
+  <circle cx="170" cy="40" r="18" fill="rgba(198,154,75,0.06)" filter="url(#blur6)"/>
+  <circle cx="30" cy="280" r="25" fill="rgba(198,154,75,0.06)" filter="url(#blur6)"/>
+  <circle cx="380" cy="290" r="20" fill="rgba(198,154,75,0.05)" filter="url(#blur6)"/>
+
+  <!-- Bottom fade for text overlay readability -->
+  <defs>
+    <linearGradient id="bottomFade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#143A31;stop-opacity:0"/>
+      <stop offset="55%" style="stop-color:#0e1e18;stop-opacity:0.55"/>
+      <stop offset="100%" style="stop-color:#081510;stop-opacity:0.85"/>
+    </linearGradient>
+    <linearGradient id="topFade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#081510;stop-opacity:0.6"/>
+      <stop offset="40%" style="stop-color:#081510;stop-opacity:0"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="320" fill="url(#bottomFade)"/>
+  <rect width="400" height="120" fill="url(#topFade)"/>
+
+  <!-- Vignette -->
+  <defs>
+    <radialGradient id="vig" cx="50%" cy="50%" r="72%">
+      <stop offset="45%" style="stop-color:#000;stop-opacity:0"/>
+      <stop offset="100%" style="stop-color:#000;stop-opacity:0.55"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="320" fill="url(#vig)"/>
+</svg>

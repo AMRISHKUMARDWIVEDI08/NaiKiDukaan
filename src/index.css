@@ -1,0 +1,160 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Unisex Hub — Obsidian & Brushed Platinum luxury theme
+ * Palette: obsidian #0B0D10 · slate card #14171D · pearl #F8FAFC
+ *          silver #94A3B8 · brushed platinum #E2E8F0
+ */
+:root {
+  /* Backgrounds */
+  --bg:              #0B0D10;
+  --bg-gradient:     radial-gradient(1200px 600px at 50% -10%, #171B22 0%, #0B0D10 55%, #090B0D 100%);
+  --bg-card:         #14171D;
+  --bg-card-light:   #1B1F27;
+  --bg-ivory:        #14171D;
+  --bg-sage:         #1B1F27;
+
+  /* Surfaces (dark glass overlays for sheets/cards) */
+  --surface:         #14171D;
+  --surface-strong:  #1B1F27;
+  --surface-muted:   rgba(20, 23, 29, 0.85);
+
+  /* Text */
+  --ink:             #F8FAFC;   /* pearl white */
+  --ink-2:           #E2E8F0;
+  --ink-dark:        #0B0D10;   /* dark text on platinum surfaces */
+  --muted:           #94A3B8;   /* silver */
+  --subtle:          #7A8699;   /* >= 4.5:1 on obsidian */
+
+  /* Borders */
+  --border:          rgba(226, 232, 240, 0.12);
+  --border-strong:   rgba(226, 232, 240, 0.38);
+
+  /* Accent — brushed platinum */
+  --accent:          #E2E8F0;
+  --accent-hover:    #F8FAFC;
+  --accent-dim:      rgba(226, 232, 240, 0.08);
+
+  /* Brushed platinum metal gradient for primary buttons and highlights */
+  --platinum-gradient: linear-gradient(135deg, #F8FAFC 0%, #CBD5E1 45%, #E2E8F0 70%, #94A3B8 100%);
+
+  /* States */
+  --focus:           #F8FAFC;
+  --success:         #5aad7a;
+  --danger:          #e06b6b;
+  --warning:         #e0a84c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: hidden;
+}
+
+/* Inputs stay at 16px so mobile browsers never zoom on focus */
+input, select, textarea {
+  font-size: 16px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Display / heading font */
+.display {
+  font-family: 'Space Grotesk', sans-serif;
+  letter-spacing: -0.03em;
+}
+
+/* Serif accent (for hero headings) */
+.serif {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.01em;
+}
+
+/* Monospace (addresses, hashes) */
+.mono {
+  font-family: 'JetBrains Mono', Menlo, monospace;
+}
+
+/* Smooth image rendering */
+img {
+  display: block;
+  max-width: 100%;
+}
+
+/*
+ * Responsive page container.
+ * Phones: full width. Tablets: 760px. Desktop: 1120px.
+ */
+.app-container {
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+@media (min-width: 768px) {
+  .app-container { max-width: 760px; }
+}
+@media (min-width: 1100px) {
+  .app-container { max-width: 1120px; }
+}
+
+/* Single-purpose screens (cart, profile, detail) keep a readable column on desktop */
+@media (min-width: 768px) {
+  .app-narrow { max-width: 720px; }
+}
+
+/* Desktop: lists of cards become two or three balanced columns */
+.card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+@media (min-width: 1100px) {
+  .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Spin keyframe for loading indicators */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Safe-area spacing for devices with a home indicator */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Harmonise the illustrated service imagery with the obsidian / platinum palette */
+img[src^="/images/services/"] {
+  filter: grayscale(0.88) contrast(1.06) brightness(0.96);
+}

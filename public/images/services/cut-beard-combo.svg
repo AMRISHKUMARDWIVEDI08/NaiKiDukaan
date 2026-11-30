@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a3830"/>
+      <stop offset="100%" style="stop-color:#0c1c18"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0%" y1="5%" x2="25%" y2="100%">
+      <stop offset="0%" style="stop-color:#cc9268"/>
+      <stop offset="50%" style="stop-color:#bc8058"/>
+      <stop offset="100%" style="stop-color:#aa6e44"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a0e06"/>
+      <stop offset="100%" style="stop-color:#0e0804"/>
+    </linearGradient>
+    <linearGradient id="beard" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a0e06"/>
+      <stop offset="100%" style="stop-color:#0a0402"/>
+    </linearGradient>
+    <linearGradient id="cape" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#eeebe4"/>
+      <stop offset="100%" style="stop-color:#dcd8d0"/>
+    </linearGradient>
+    <radialGradient id="spotlight" cx="55%" cy="22%" r="52%">
+      <stop offset="0%" style="stop-color:#c69a4b;stop-opacity:0.35"/>
+      <stop offset="100%" style="stop-color:#c69a4b;stop-opacity:0"/>
+    </radialGradient>
+    <filter id="blur4"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="blur2"><feGaussianBlur stdDeviation="2"/></filter>
+  </defs>
+
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <rect width="400" height="300" fill="url(#spotlight)"/>
+
+  <!-- Rich salon backdrop -->
+  <rect x="0" y="0" width="400" height="200" fill="rgba(198,154,75,0.05)"/>
+
+  <!-- Large mirror behind — 3/4 view reflecting light -->
+  <rect x="10" y="8" width="190" height="250" rx="8" fill="rgba(255,255,255,0.06)" stroke="rgba(198,154,75,0.3)" stroke-width="2.5"/>
+  <rect x="16" y="14" width="178" height="238" rx="5" fill="rgba(255,255,255,0.04)"/>
+  <!-- Mirror highlight reflection -->
+  <ellipse cx="65" cy="70" rx="45" ry="30" fill="rgba(255,255,255,0.06)" filter="url(#blur4)"/>
+
+  <!-- Shelf -->
+  <rect x="10" y="256" width="190" height="5" rx="2" fill="rgba(198,154,75,0.45)"/>
+  <!-- Products -->
+  <rect x="25" y="232" width="14" height="24" rx="4" fill="rgba(198,154,75,0.6)"/>
+  <rect x="44" y="238" width="12" height="18" rx="3" fill="rgba(247,243,235,0.28)"/>
+  <rect x="60" y="234" width="16" height="22" rx="4" fill="rgba(100,160,130,0.48)"/>
+  <rect x="81" y="240" width="10" height="16" rx="3" fill="rgba(198,154,75,0.38)"/>
+
+  <!-- Chair arm (left) -->
+  <rect x="195" y="210" width="25" height="8" rx="4" fill="rgba(22,15,8,0.85)"/>
+
+  <!-- PERSON — strong masculine look, fresh cut + full beard, 3/4 angle -->
+  <!-- Cape -->
+  <path d="M195 188 Q225 183 260 180 Q295 183 325 188 L330 270 Q260 280 195 270 Z" fill="url(#cape)" opacity="0.88"/>
+  <path d="M200 188 Q215 200 218 230 L210 270" stroke="rgba(210,206,198,0.4)" stroke-width="1" fill="none"/>
+  <path d="M322 188 Q308 200 306 230 L312 270" stroke="rgba(210,206,198,0.4)" stroke-width="1" fill="none"/>
+  <!-- Cape center -->
+  <path d="M260 180 L260 280" stroke="rgba(215,211,203,0.3)" stroke-width="1" fill="none"/>
+
+  <!-- Neck -->
+  <rect x="244" y="188" width="32" height="24" rx="8" fill="url(#skin)"/>
+
+  <!-- Head — 3/4 turned slightly left, confident pose -->
+  <ellipse cx="258" cy="148" rx="56" ry="62" fill="url(#skin)"/>
+
+  <!-- Hair — textured top, faded sides (fresh cut) -->
+  <!-- Faded sides -->
+  <path d="M202 158 Q200 138 206 122 Q214 108 226 100 L260 97 L294 100 Q306 108 314 122 Q320 138 318 158 Q310 140 260 136 Q210 140 202 158Z" fill="url(#hair)"/>
+  <!-- Hair fade transition on sides — lighter -->
+  <path d="M202 158 Q205 148 212 145" stroke="rgba(24,14,6,0.35)" stroke-width="4" fill="none" filter="url(#blur2)"/>
+  <path d="M318 158 Q315 148 308 145" stroke="rgba(24,14,6,0.35)" stroke-width="4" fill="none" filter="url(#blur2)"/>
+  <!-- Top hair texture -->
+  <path d="M228 106 Q242 100 260 98 Q278 100 292 106" stroke="rgba(30,16,6,0.8)" stroke-width="2.5" fill="none"/>
+  <path d="M225 115 Q242 109 260 107 Q278 109 295 115" stroke="rgba(28,14,5,0.6)" stroke-width="2" fill="none"/>
+  <path d="M223 124 Q242 118 260 116 Q278 118 297 124" stroke="rgba(25,12,4,0.45)" stroke-width="1.5" fill="none"/>
+
+  <!-- Full beard — thick, well-shaped, the pride of the style -->
+  <path d="M205 165 Q202 180 202 198 Q204 218 218 232 Q232 244 260 246 Q288 244 302 232 Q316 218 318 198 Q318 180 315 165 Q304 172 282 177 Q270 180 260 181 Q250 180 238 177 Q218 172 205 165Z" fill="url(#beard)"/>
+  <!-- Beard sheen / highlights -->
+  <path d="M220 175 Q238 170 260 168 Q282 170 300 175" stroke="rgba(38,22,8,0.5)" stroke-width="1.5" fill="none"/>
+  <path d="M214 190 Q236 183 260 181 Q284 183 306 190" stroke="rgba(35,18,6,0.4)" stroke-width="1.5" fill="none"/>
+  <!-- Beard sharp line at cheeks -->
+  <path d="M205 165 Q208 160 213 160" stroke="rgba(12,6,2,0.9)" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M315 165 Q312 160 307 160" stroke="rgba(12,6,2,0.9)" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- Mustache -->
+  <path d="M235 162 Q248 167 260 165 Q272 167 285 162" fill="url(#beard)" stroke="rgba(10,4,1,0.7)" stroke-width="1"/>
+  <!-- Chin gap (centre beard divide) -->
+  <path d="M258 165 L260 172 L262 165" stroke="rgba(14,6,2,0.55)" stroke-width="1" fill="none"/>
+
+  <!-- Face features — confident, looking slightly aside -->
+  <!-- Eyes — focused -->
+  <ellipse cx="242" cy="138" rx="8" ry="6.5" fill="rgba(255,255,255,0.9)"/>
+  <ellipse cx="274" cy="136" rx="8" ry="6" fill="rgba(255,255,255,0.88)"/>
+  <ellipse cx="243" cy="138" rx="5.5" ry="4.5" fill="rgba(50,30,12,0.92)"/>
+  <ellipse cx="275" cy="136" rx="5.5" ry="4.5" fill="rgba(50,30,12,0.92)"/>
+  <ellipse cx="241" cy="136" rx="2" ry="1.8" fill="rgba(255,255,255,0.65)"/>
+  <ellipse cx="273" cy="134" rx="2" ry="1.8" fill="rgba(255,255,255,0.65)"/>
+  <!-- Eyebrows — strong, groomed -->
+  <path d="M230 127 Q241 122 253 124" stroke="rgba(18,10,4,0.92)" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M263 122 Q275 120 285 126" stroke="rgba(18,10,4,0.92)" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <!-- Nose -->
+  <path d="M258 142 Q254 152 250 156 Q256 159 260 158 Q264 159 270 156 Q266 152 262 142Z" fill="rgba(175,105,60,0.6)"/>
+
+  <!-- Ears (one partially visible) -->
+  <ellipse cx="202" cy="155" rx="11" ry="14" fill="url(#skin)"/>
+  <path d="M204 147 Q197 152 196 158 Q196 165 202 168" stroke="rgba(150,90,50,0.35)" stroke-width="1.5" fill="none"/>
+
+  <!-- Hand / arm finishing the cut (right side of frame) -->
+  <ellipse cx="355" cy="155" rx="18" ry="12" fill="rgba(188,132,88,0.7)" transform="rotate(-20,355,155)"/>
+  <!-- Comb held at top of head, finishing -->
+  <rect x="330" y="100" width="48" height="7" rx="3" fill="#c69a4b" opacity="0.85" transform="rotate(-15,354,104)"/>
+  <line x1="332" y1="107" x2="331" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,332,111)"/>
+  <line x1="336" y1="107" x2="335" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,336,111)"/>
+  <line x1="340" y1="107" x2="339" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,340,111)"/>
+  <line x1="344" y1="107" x2="343" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,344,111)"/>
+  <line x1="348" y1="107" x2="347" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,348,111)"/>
+  <line x1="352" y1="107" x2="351" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,352,111)"/>
+  <line x1="356" y1="107" x2="355" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,356,111)"/>
+  <line x1="360" y1="107" x2="359" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,360,111)"/>
+  <line x1="364" y1="107" x2="363" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,364,111)"/>
+  <line x1="368" y1="107" x2="367" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,368,111)"/>
+  <line x1="372" y1="107" x2="371" y2="115" stroke="#b88a3a" stroke-width="1.5" transform="rotate(-15,372,111)"/>
+
+  <!-- Light leak / warm overhead light -->
+  <ellipse cx="360" cy="0" rx="180" ry="120" fill="rgba(198,154,75,0.18)" filter="url(#blur4)"/>
+
+  <!-- Floor shadow -->
+  <ellipse cx="260" cy="290" rx="90" ry="10" fill="rgba(0,0,0,0.35)" filter="url(#blur2)"/>
+
+  <!-- Vignette -->
+  <defs>
+    <radialGradient id="vig" cx="50%" cy="50%" r="72%">
+      <stop offset="50%" style="stop-color:#000;stop-opacity:0"/>
+      <stop offset="100%" style="stop-color:#000;stop-opacity:0.6"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#vig)"/>
+</svg>

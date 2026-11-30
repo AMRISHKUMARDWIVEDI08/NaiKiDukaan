@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+contracts/out/
+contracts/cache/
+
+# Environment — never commit secrets
+.env
+.env.*
+!.env.example
+
+# Circle / wallet secrets
+.circle/
+
+# Logs and traces (sandbox-specific, not source)
+console.jsonl
+traces.jsonl
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Bun
+.bun/
+
+# Foundry build artifacts
+/lib/

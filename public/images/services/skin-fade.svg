@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a3428"/>
+      <stop offset="100%" style="stop-color:#0c1c18"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0%" y1="0%" x2="20%" y2="100%">
+      <stop offset="0%" style="stop-color:#c88a5e"/>
+      <stop offset="60%" style="stop-color:#b87848"/>
+      <stop offset="100%" style="stop-color:#a86838"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0%" y1="0%" x2="10%" y2="100%">
+      <stop offset="0%" style="stop-color:#180e06"/>
+      <stop offset="100%" style="stop-color:#0a0602"/>
+    </linearGradient>
+    <radialGradient id="spotlight" cx="65%" cy="20%" r="50%">
+      <stop offset="0%" style="stop-color:#c69a4b;stop-opacity:0.35"/>
+      <stop offset="100%" style="stop-color:#c69a4b;stop-opacity:0"/>
+    </radialGradient>
+    <filter id="blur3"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="blur6"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <rect width="400" height="300" fill="url(#spotlight)"/>
+
+  <!-- Barbershop background — tiled wall -->
+  <rect x="0" y="0" width="400" height="180" fill="rgba(255,255,255,0.025)"/>
+  <!-- Horizontal tile grout lines -->
+  <line x1="0" y1="60" x2="400" y2="60" stroke="rgba(198,154,75,0.07)" stroke-width="1"/>
+  <line x1="0" y1="120" x2="400" y2="120" stroke="rgba(198,154,75,0.07)" stroke-width="1"/>
+  <!-- Vertical tile lines -->
+  <line x1="80" y1="0" x2="80" y2="180" stroke="rgba(198,154,75,0.04)" stroke-width="1"/>
+  <line x1="160" y1="0" x2="160" y2="180" stroke="rgba(198,154,75,0.04)" stroke-width="1"/>
+  <line x1="240" y1="0" x2="240" y2="180" stroke="rgba(198,154,75,0.04)" stroke-width="1"/>
+  <line x1="320" y1="0" x2="320" y2="180" stroke="rgba(198,154,75,0.04)" stroke-width="1"/>
+
+  <!-- Barber pole — left side -->
+  <rect x="30" y="20" width="16" height="140" rx="4" fill="rgba(255,255,255,0.08)" stroke="rgba(198,154,75,0.2)" stroke-width="1"/>
+  <path d="M30 35 L46 50 L30 65 L46 80 L30 95 L46 110 L30 125 L46 140" stroke="rgba(220,50,50,0.5)" stroke-width="4" fill="none"/>
+  <path d="M30 35 L46 50 L30 65 L46 80 L30 95 L46 110 L30 125 L46 140" stroke="rgba(200,200,220,0.3)" stroke-width="2" fill="none"/>
+
+  <!-- Counter / workstation -->
+  <rect x="0" y="220" width="400" height="80" fill="rgba(14,20,16,0.8)"/>
+  <rect x="0" y="220" width="400" height="4" fill="rgba(198,154,75,0.4)"/>
+  <!-- Tools on counter -->
+  <rect x="50" y="200" width="8" height="22" rx="3" fill="rgba(198,154,75,0.6)"/>
+  <rect x="63" y="205" width="6" height="16" rx="3" fill="rgba(247,243,235,0.3)"/>
+  <rect x="74" y="202" width="10" height="19" rx="3" fill="rgba(144,180,160,0.5)"/>
+
+  <!-- Close-up — side of head (nape to crown, fade visible) -->
+  <!-- This is a close portrait at ~3/4 angle showing the fade -->
+
+  <!-- Head shape — side/back angle -->
+  <ellipse cx="240" cy="148" rx="85" ry="100" fill="url(#skin)"/>
+
+  <!-- Scalp top — slightly different tone -->
+  <ellipse cx="240" cy="90" rx="65" ry="55" fill="url(#skin)"/>
+
+  <!-- THE FADE — key visual: gradation from skin at nape to full hair at top -->
+  <!-- Skin-level zone at bottom -->
+  <path d="M160 185 Q180 192 200 196 Q220 198 240 197 Q260 198 280 196 Q300 192 320 185 Q340 178 342 165 L338 160 Q320 175 280 180 Q260 183 240 184 Q220 183 200 180 Q160 175 162 160 L158 165 Z" fill="url(#skin)"/>
+
+  <!-- Very short stubble zone (lowest part of fade) — tiny dots -->
+  <ellipse cx="180" cy="188" rx="22" ry="6" fill="rgba(15,8,3,0.18)" filter="url(#blur3)"/>
+  <ellipse cx="240" cy="192" rx="30" ry="6" fill="rgba(15,8,3,0.20)" filter="url(#blur3)"/>
+  <ellipse cx="300" cy="188" rx="22" ry="6" fill="rgba(15,8,3,0.18)" filter="url(#blur3)"/>
+
+  <!-- Short crop zone (mid fade) -->
+  <path d="M165 175 Q200 170 240 168 Q280 170 315 175 L312 158 Q278 155 240 153 Q202 155 168 158Z" fill="rgba(18,10,4,0.55)" filter="url(#blur3)"/>
+
+  <!-- Dense hair at crown -->
+  <path d="M176 162 Q200 148 240 143 Q280 148 304 162 L300 135 Q275 118 240 114 Q205 118 180 135Z" fill="url(#hair)"/>
+  <!-- Hair texture on top -->
+  <path d="M198 145 Q218 138 240 136 Q262 138 282 145" stroke="rgba(40,20,8,0.7)" stroke-width="2.5" fill="none"/>
+  <path d="M195 153 Q217 146 240 144 Q263 146 285 153" stroke="rgba(35,18,6,0.5)" stroke-width="2" fill="none"/>
+  <path d="M192 160 Q216 154 240 152 Q264 154 288 160" stroke="rgba(30,15,4,0.4)" stroke-width="1.5" fill="none"/>
+
+  <!-- Ear -->
+  <path d="M162 152 Q154 155 152 163 Q152 171 155 177 Q159 183 165 180" stroke="url(#skin)" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <ellipse cx="158" cy="165" rx="9" ry="13" fill="url(#skin)" stroke="rgba(160,100,60,0.3)" stroke-width="1"/>
+  <!-- Inner ear detail -->
+  <path d="M155 158 Q152 162 152 167 Q152 172 155 176" stroke="rgba(140,85,50,0.4)" stroke-width="1.5" fill="none"/>
+
+  <!-- Sideburn line — sharp clean edge -->
+  <path d="M166 155 L170 170 L168 185" stroke="rgba(14,8,4,0.9)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- Clean hairline edge -->
+  <path d="M168 185 Q185 192 210 196 Q225 198 240 197" stroke="rgba(14,8,4,0.7)" stroke-width="2" fill="none" stroke-linecap="round"/>
+
+  <!-- Clipper guard in frame — partial view top-right -->
+  <!-- Barber's hand holding clipper at nape -->
+  <ellipse cx="345" cy="195" rx="22" ry="14" fill="rgba(180,120,75,0.7)" transform="rotate(-25,345,195)"/>
+  <!-- Clipper body -->
+  <rect x="320" y="175" width="55" height="22" rx="8" fill="rgba(28,22,16,0.95)" transform="rotate(-25,348,186)"/>
+  <rect x="322" y="177" width="51" height="18" rx="6" fill="rgba(45,38,28,0.9)" transform="rotate(-25,348,186)"/>
+  <!-- Clipper blade -->
+  <rect x="370" y="176" width="20" height="8" rx="1" fill="rgba(198,154,75,0.8)" transform="rotate(-25,380,180)"/>
+  <!-- Clipper teeth lines -->
+  <line x1="372" y1="184" x2="372" y2="178" stroke="rgba(140,105,40,0.9)" stroke-width="1.5" transform="rotate(-25,372,181)"/>
+  <line x1="375" y1="184" x2="375" y2="178" stroke="rgba(140,105,40,0.9)" stroke-width="1.5" transform="rotate(-25,375,181)"/>
+  <line x1="378" y1="184" x2="378" y2="178" stroke="rgba(140,105,40,0.9)" stroke-width="1.5" transform="rotate(-25,378,181)"/>
+  <line x1="381" y1="184" x2="381" y2="178" stroke="rgba(140,105,40,0.9)" stroke-width="1.5" transform="rotate(-25,381,181)"/>
+  <line x1="384" y1="184" x2="384" y2="178" stroke="rgba(140,105,40,0.9)" stroke-width="1.5" transform="rotate(-25,384,181)"/>
+
+  <!-- Ambient warm light from top-right -->
+  <ellipse cx="370" cy="10" rx="160" ry="100" fill="rgba(198,154,75,0.15)" filter="url(#blur6)"/>
+
+  <!-- Subtle cut hair on shoulder (scattered) -->
+  <line x1="268" y1="220" x2="275" y2="217" stroke="rgba(18,10,4,0.5)" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="255" y1="224" x2="263" y2="221" stroke="rgba(18,10,4,0.4)" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="285" y1="215" x2="291" y2="212" stroke="rgba(18,10,4,0.35)" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Vignette -->
+  <defs>
+    <radialGradient id="vig" cx="50%" cy="50%" r="70%">
+      <stop offset="50%" style="stop-color:#000;stop-opacity:0"/>
+      <stop offset="100%" style="stop-color:#000;stop-opacity:0.6"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#vig)"/>
+</svg>

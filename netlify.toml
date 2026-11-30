@@ -1,0 +1,21 @@
+# Netlify configuration for Unisex Hub
+#
+# /rpc proxy: balance reads go through unisexhub.netlify.app/rpc instead of
+# calling rpc.testnet.arc.io directly. Brave Shields on Android blocks unknown
+# third-party fetch() origins; routing through the same domain avoids that.
+#
+# SPA fallback: all non-asset paths return index.html so React Router works.
+
+[[redirects]]
+  from   = "/rpc"
+  to     = "https://rpc.testnet.arc.io"
+  status = 200
+  force  = true
+
+  [redirects.headers]
+    X-Forwarded-Host = "unisexhub.netlify.app"
+
+[[redirects]]
+  from   = "/*"
+  to     = "/index.html"
+  status = 200
