@@ -15,6 +15,7 @@
  * 9. No transaction on page load, connect, refresh, or test.
  */
 
+import { useLang } from '@/lib/langContext'
 import { useCallback, useState, useEffect } from 'react'
 import { useAccount, useWriteContract, useWaitForTransactionReceipt, useSwitchChain, useConfig } from 'wagmi'
 import { erc20Abi, parseAbiItem, decodeEventLog, parseUnits } from 'viem'
@@ -83,6 +84,7 @@ function parseOnchainError(error: unknown): string {
 type VerifyState = 'idle' | 'verifying' | 'verified' | 'failed'
 
 export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingForm, onClose, onPaymentSuccess }: Props) {
+  const { svcName } = useLang()
   const { address, isConnected, chainId } = useAccount()
   const wagmiConfig = useConfig()
   const { switchChain, isPending: isSwitching, error: switchError, reset: resetSwitch } = useSwitchChain()
@@ -251,8 +253,8 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
                   className="rounded-2xl p-4 mb-3 flex items-center justify-between"
                   style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
                   <div>
-                    <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>{item.service.name}</p>
-                    <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>{item.service.duration}</p>
+                    <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>{svcName(item.service)}</p>
+                    {item.service.duration && <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>{item.service.duration}</p>}
                   </div>
                   <div className="text-right">
                     <p className="display font-bold text-base tabular-nums" style={{ color: 'var(--accent)' }}>

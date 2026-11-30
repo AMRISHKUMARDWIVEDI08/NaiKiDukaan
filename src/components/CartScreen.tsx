@@ -8,6 +8,7 @@
  * - No promo code, deposit, tip, or loyalty point in this phase.
  * - Pay button triggers PaymentSheet for the combined total.
  */
+import { useLang } from '@/lib/langContext'
 import { useState } from 'react'
 import type { CartItem } from '@/types'
 import type { BookingFormData } from '@/types'
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout }: Props) {
+  const { t, svcName } = useLang()
   const [customerName, setCustomerName]       = useState('')
   const [appointmentDate, setAppointmentDate] = useState('')
   const [appointmentTime, setAppointmentTime] = useState('')
@@ -55,7 +57,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
               <path d="M11 4L6 9l5 5" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </button>
-          <h2 className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>Cart</h2>
+          <h2 className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>{t('nav.cart')}</h2>
         </div>
         {!isEmpty && (
           <button
@@ -107,13 +109,13 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
                 {/* Thumbnail */}
                 <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0"
                   style={{ background: 'linear-gradient(135deg,#1B1F27,#0B0D10)' }}>
-                  <img src={item.service.image} alt={item.service.name} loading="lazy"
+                  <img src={item.service.image} alt={svcName(item.service)} loading="lazy"
                     className="w-full h-full object-cover"
                     onError={e => { (e.currentTarget).style.opacity = '0' }} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>{item.service.name}</p>
-                  <p className="text-[13px]" style={{ color: 'var(--muted)' }}>{item.service.duration}</p>
+                  <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>{svcName(item.service)}</p>
+                  {item.service.duration && <p className="text-[13px]" style={{ color: 'var(--muted)' }}>{item.service.duration}</p>}
                   <p className="display font-bold text-[15px] mt-0.5" style={{ color: 'var(--accent)' }}>
                     ${item.service.price} <span className="text-[13px] font-normal" style={{ color: 'var(--subtle)' }}>USDC</span>
                   </p>
@@ -149,16 +151,16 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
               style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
             >
               <div className="flex justify-between mb-2">
-                <span className="text-[15px]" style={{ color: 'var(--muted)' }}>Subtotal</span>
+                <span className="text-[15px]" style={{ color: 'var(--muted)' }}>{t('cart.subtotal')}</span>
                 <span className="text-[15px] font-semibold tabular-nums" style={{ color: 'var(--ink)' }}>${totalUsdc} USDC</span>
               </div>
               <div className="flex justify-between mb-3">
-                <span className="text-[15px]" style={{ color: 'var(--muted)' }}>Service Tax</span>
+                <span className="text-[15px]" style={{ color: 'var(--muted)' }}>{t('cart.tax')}</span>
                 <span className="text-[15px] font-semibold tabular-nums" style={{ color: 'var(--ink)' }}>$0.00 USDC</span>
               </div>
               <div className="h-px w-full mb-3" style={{ background: 'var(--border)' }} />
               <div className="flex justify-between">
-                <span className="font-bold text-[15px]" style={{ color: 'var(--ink)' }}>Total</span>
+                <span className="font-bold text-[15px]" style={{ color: 'var(--ink)' }}>{t('cart.total')}</span>
                 <span className="display font-bold text-lg tabular-nums" style={{ color: 'var(--accent)' }}>${totalUsdc} USDC</span>
               </div>
             </div>
@@ -173,7 +175,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
                   style={{ background: 'rgba(226,232,240,0.15)' }}>
                   <span style={{ fontSize: '14px' }}>💲</span>
                 </div>
-                <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>Pay with Arc USDC</p>
+                <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>{t('cart.payArc')}</p>
               </div>
               <p className="text-[13px] mb-3" style={{ color: 'var(--muted)' }}>
                 Pay securely using Arc Network USDC
@@ -213,7 +215,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
               </label>
               <input
                 type="text"
-                placeholder="Enter your full name"
+                placeholder={t('cart.namePh')}
                 value={customerName}
                 onChange={e => setCustomerName(e.target.value)}
                 onBlur={() => setFormTouched(true)}
@@ -293,7 +295,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
                 boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
               }}
             >
-              <span>Connect Wallet &amp; Pay</span>
+              <span>{t('cart.connectPay')}</span>
               <span className="display font-bold" style={{ color: 'var(--accent)' }}>
                 ${totalUsdc} USDC →
               </span>

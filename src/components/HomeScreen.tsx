@@ -1,9 +1,11 @@
 /**
- * HomeScreen — Unisex Hub premium landing page.
+ * HomeScreen — NaiKiDukaan premium landing page.
  * Forest green / ivory / champagne gold premium salon experience.
  */
 import { BalanceCard } from './BalanceCard'
+import { QrPayCard } from './QrPayCard'
 import { USDC_SERVICES } from '@/data/services'
+import { useLang } from '@/lib/langContext'
 import type { Service } from '@/types'
 
 interface Props {
@@ -31,14 +33,6 @@ function GroomingIcon() {
     </svg>
   )
 }
-function BeautyIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 2 L13.5 8.5 L20 9 L14.5 13 L16.5 20 L12 16 L7.5 20 L9.5 13 L4 9 L10.5 8.5Z" stroke="#E2E8F0" strokeWidth="1.6" fill="none" strokeLinejoin="round"/>
-      <circle cx="12" cy="11" r="2.5" fill="rgba(226,232,240,0.3)" stroke="#E2E8F0" strokeWidth="1"/>
-    </svg>
-  )
-}
 function CareIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -49,19 +43,19 @@ function CareIcon() {
 }
 
 const CATEGORIES = [
-  { id: 'hair',     label: 'Hair',     Icon: HairIcon },
-  { id: 'grooming', label: 'Grooming', Icon: GroomingIcon },
-  { id: 'beauty',   label: 'Beauty',   Icon: BeautyIcon },
-  { id: 'care',     label: 'Care',     Icon: CareIcon },
-]
+  { id: 'core',  Icon: HairIcon },
+  { id: 'desi',  Icon: GroomingIcon },
+  { id: 'combo', Icon: CareIcon },
+] as const
 
 function ServiceCard({ service, onClick }: { service: Service; onClick: () => void }) {
+  const { svcName } = useLang()
   return (
     <button
       onClick={onClick}
       className="text-left rounded-2xl overflow-hidden transition-all active:scale-[0.97] w-full"
       style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-      aria-label={`${service.name} – $${service.price} USDC`}
+      aria-label={`${svcName(service)} – $${service.price} USDC`}
     >
       {/* Image — taller crop */}
       <div
@@ -70,7 +64,7 @@ function ServiceCard({ service, onClick }: { service: Service; onClick: () => vo
       >
         <img
           src={service.image}
-          alt={service.name}
+          alt={svcName(service)}
           loading="lazy"
           className="w-full h-full object-cover"
           onError={e => { (e.currentTarget).style.opacity = '0' }}
@@ -79,9 +73,9 @@ function ServiceCard({ service, onClick }: { service: Service; onClick: () => vo
       {/* Info */}
       <div className="p-3.5">
         <p className="font-semibold text-[15px] leading-snug" style={{ color: 'var(--ink)' }}>
-          {service.name}
+          {svcName(service)}
         </p>
-        <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>{service.duration}</p>
+        {service.duration && <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>{service.duration}</p>}
         <div className="flex items-center justify-between mt-2.5">
           <div>
             <span className="display font-bold text-base" style={{ color: 'var(--accent)' }}>
@@ -108,80 +102,53 @@ function ServiceCard({ service, onClick }: { service: Service; onClick: () => vo
 }
 
 export function HomeScreen({ onTabChange, onSelectService }: Props) {
-  const featured = USDC_SERVICES.slice(0, 4)
+  const { t } = useLang()
+  const featured = USDC_SERVICES.filter(s => ['baal-katna', 'daadhi-setting', 'shahrukh-cut', 'nukkad-grooming-combo'].includes(s.id))
 
   return (
     <div className="flex flex-col">
 
-      {/* ─────────────────────────────────────────────
-          HERO — editorial salon photography background
-          with text overlay and gradient fade
-      ───────────────────────────────────────────── */}
-      <div
-        className="relative overflow-hidden"
-        style={{ minHeight: '300px' }}
-      >
-        {/* Background salon photo */}
+      {/* HERO — village nukkad banner + QR pay card */}
+      <section className="relative overflow-hidden" aria-label="NaiKiDukaan">
         <img
-          src="/images/services/hero-bg.svg"
+          src="/images/services/nukkad-hero.svg"
           alt=""
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover"
         />
-        {/* Gradient overlay — dark at top (header fade) and bottom (text zone) */}
         <div
           className="absolute inset-0"
-          style={{
-            background: 'linear-gradient(180deg, rgba(11,13,16,0.72) 0%, rgba(11,13,16,0.25) 35%, rgba(11,13,16,0.85) 100%)',
-          }}
+          style={{ background: 'linear-gradient(180deg, rgba(11,13,16,0.55) 0%, rgba(11,13,16,0.35) 40%, rgba(11,13,16,0.9) 100%)' }}
           aria-hidden="true"
         />
-
-        {/* Hero content */}
-        <div className="relative px-5 pt-10 pb-14 app-container flex flex-col justify-end h-full" style={{ minHeight: '300px' }}>
-          {/* Spacer pushes text to bottom */}
-          <div className="flex-1" />
-          {/* Eyebrow */}
-          <p
-            className="text-[13px] font-bold uppercase tracking-widest mb-2"
-            style={{ color: 'var(--accent)', letterSpacing: '0.18em' }}
-          >
-            Look Good · Feel Better
-          </p>
-          {/* Heading */}
-          <h1
-            className="font-bold mb-2"
-            style={{
-              fontFamily: 'Georgia, Times New Roman, serif',
-              fontSize: '2.8rem',
-              lineHeight: 1.0,
-              color: '#F8FAFC',
-              letterSpacing: '-0.02em',
-              textShadow: '0 2px 12px rgba(0,0,0,0.5)',
-            }}
-          >
-            Unisex<br/>
-            <span style={{ color: '#E2E8F0' }}>Hub</span>
-          </h1>
-          <p
-            className="text-[15px] font-medium mb-2"
-            style={{ color: 'rgba(248,250,252,0.82)', textShadow: '0 1px 6px rgba(0,0,0,0.5)' }}
-          >
-            Premium Salon for Everyone
-          </p>
-          <div
-            className="flex items-center gap-2 text-[13px]"
-            style={{ color: 'rgba(248,250,252,0.5)' }}
-          >
-            {['Style','Care','Confidence'].map((word, i) => (
-              <span key={word} className="flex items-center gap-2">
-                {i > 0 && <span style={{ color: 'rgba(226,232,240,0.55)' }}>·</span>}
-                {word}
+        <div className="relative app-container px-5 md:px-8 pt-10 pb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="flex flex-col justify-end">
+            <p className="text-[13px] font-bold uppercase mb-2" style={{ color: 'var(--accent)', letterSpacing: '0.16em' }}>
+              {t('hero.eyebrow')}
+            </p>
+            <h1
+              className="font-bold mb-2"
+              style={{
+                fontFamily: 'Georgia, Times New Roman, serif',
+                fontSize: 'clamp(2.3rem, 9vw, 3.6rem)',
+                lineHeight: 1.05,
+                color: '#F8FAFC',
+                letterSpacing: '-0.02em',
+                textShadow: '0 2px 12px rgba(0,0,0,0.5)',
+              }}
+            >
+              NaiKi<span style={{ color: '#E2E8F0' }}>Dukaan</span>{' '}
+              <span className="font-semibold" style={{ fontSize: '0.5em', color: 'rgba(248,250,252,0.85)', letterSpacing: 0 }}>
+                ({t('hero.native')})
               </span>
-            ))}
+            </h1>
+            <p className="text-[15px] font-medium max-w-[34ch]" style={{ color: 'rgba(248,250,252,0.88)', textShadow: '0 1px 6px rgba(0,0,0,0.5)' }}>
+              {t('hero.sub')}
+            </p>
           </div>
+          <QrPayCard />
         </div>
-      </div>
+      </section>
 
       {/* ─────────────────────────────────────────────
           BALANCE CARD — lifted above hero bottom edge
@@ -194,8 +161,8 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
           CATEGORY SHORTCUTS
       ───────────────────────────────────────────── */}
       <div className="px-4 pb-5 app-container w-full">
-        <div className="grid grid-cols-4 gap-2.5">
-          {CATEGORIES.map(({ id, label, Icon }) => (
+        <div className="grid grid-cols-3 gap-2.5">
+          {CATEGORIES.map(({ id, Icon }) => (
             <button
               key={id}
               onClick={() => onTabChange(`services:${id}`)}
@@ -205,11 +172,11 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
                 border: '1px solid var(--border)',
                 minHeight: '76px',
               }}
-              aria-label={`Browse ${label} services`}
+              aria-label={t(`cat.${id}`)}
             >
               <Icon />
               <span className="text-[13px] font-semibold" style={{ color: 'var(--muted)' }}>
-                {label}
+                {t(`cat.${id}`)}
               </span>
             </button>
           ))}
@@ -225,7 +192,7 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
             className="text-[13px] font-bold uppercase tracking-widest"
             style={{ color: 'var(--muted)', letterSpacing: '0.12em' }}
           >
-            Featured Services
+            {t('home.featured')}
           </span>
           <button
             onClick={() => onTabChange('services')}
@@ -237,7 +204,7 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
               paddingRight: '2px',
             }}
           >
-            See All →
+            {t('home.seeAll')}
           </button>
         </div>
 
@@ -265,7 +232,7 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
             minHeight: '52px',
           }}
         >
-          Browse All Services
+          {t('home.browseAll')}
         </button>
       </div>
 
@@ -279,10 +246,10 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
         >
           <div>
             <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>
-              Full Price List
+              {t('home.priceList')}
             </p>
             <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>
-              Hair · Beauty · Nails · Makeup
+              {t('home.priceListSub')}
             </p>
           </div>
           <button
@@ -295,7 +262,7 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
               minHeight: '44px',
             }}
           >
-            View USDC →
+            {t('home.viewUsdc')}
           </button>
         </div>
       </div>
@@ -311,7 +278,7 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
           className="font-bold text-base"
           style={{ fontFamily: 'Georgia, serif', color: 'var(--accent)' }}
         >
-          Unisex Hub
+          NaiKiDukaan
         </p>
         <p className="text-[13px] mt-1" style={{ color: 'var(--muted)' }}>
           Since 1995 · Premium Salon for Everyone

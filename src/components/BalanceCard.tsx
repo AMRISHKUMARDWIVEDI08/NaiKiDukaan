@@ -10,6 +10,7 @@
  * Brave Shields blocking third-party fetch() on Android.
  */
 
+import { useLang } from '@/lib/langContext'
 import { useAccount } from 'wagmi'
 import { createPublicClient, http, erc20Abi } from 'viem'
 import { useQuery } from '@tanstack/react-query'
@@ -39,6 +40,7 @@ const arcPublicClient = createPublicClient({
 })
 
 export function BalanceCard() {
+  const { t } = useLang()
   const { address } = useAccount()
 
   const { data: rawBalance, isLoading, isFetching, error: readError, refetch } = useQuery({
@@ -140,7 +142,7 @@ export function BalanceCard() {
           <div className="py-1">
             <div className="flex items-center gap-2 mb-1.5">
               <AlertTriangle className="size-4 shrink-0" style={{ color: 'var(--danger)' }} />
-              <span className="text-[15px] font-bold" style={{ color: 'var(--danger)' }}>Balance unavailable</span>
+              <span className="text-[15px] font-bold" style={{ color: 'var(--danger)' }}>{t('bal.unavailable')}</span>
             </div>
             <p className="text-[13px] leading-relaxed mb-3" style={{ color: 'rgba(248,250,252,0.45)' }}>{errorMessage}</p>
             <button

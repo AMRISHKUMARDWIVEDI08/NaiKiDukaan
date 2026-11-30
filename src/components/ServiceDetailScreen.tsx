@@ -3,6 +3,7 @@
  * Ivory detail panel on forest-green background.
  */
 import type { Service } from '@/types'
+import { useLang } from '@/lib/langContext'
 
 interface Props {
   service: Service
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
+  const { t, svcName } = useLang()
   return (
     <div className="flex flex-col min-h-screen app-container app-narrow">
 
@@ -21,7 +23,7 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
       >
         <img
           src={service.image}
-          alt={service.name}
+          alt={svcName(service)}
           className="w-full h-full object-cover"
           onError={e => { (e.currentTarget).style.opacity = '0' }}
         />
@@ -56,9 +58,9 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
               className="font-bold text-2xl leading-tight"
               style={{ fontFamily: 'Georgia, serif', color: '#F8FAFC' }}
             >
-              {service.name}
+              {svcName(service)}
             </h2>
-            <div className="flex items-center gap-2 mt-1">
+            <div className={service.duration ? 'flex items-center gap-2 mt-1' : 'hidden'}>
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <circle cx="8" cy="8" r="6" stroke="rgba(248,250,252,0.5)" strokeWidth="1.5"/>
                 <path d="M8 5v3.5l2 1.5" stroke="rgba(248,250,252,0.5)" strokeWidth="1.5" strokeLinecap="round"/>
@@ -86,12 +88,14 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
 
         {/* Badges row */}
         <div className="flex items-center gap-2 mb-4 flex-wrap">
-          <span
-            className="px-3 py-1 rounded-full text-[13px] font-semibold"
-            style={{ background: 'rgba(226,232,240,0.12)', border: '1px solid rgba(226,232,240,0.3)', color: 'var(--accent)' }}
-          >
-            {service.duration}
-          </span>
+          {service.duration && (
+            <span
+              className="px-3 py-1 rounded-full text-[13px] font-semibold"
+              style={{ background: 'rgba(226,232,240,0.12)', border: '1px solid rgba(226,232,240,0.3)', color: 'var(--accent)' }}
+            >
+              {service.duration}
+            </span>
+          )}
           <span
             className="px-3 py-1 rounded-full text-[13px] font-semibold"
             style={{ background: 'rgba(90,173,122,0.1)', border: '1px solid rgba(90,173,122,0.25)', color: '#5aad7a' }}
@@ -102,7 +106,7 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
             className="px-3 py-1 rounded-full text-[13px] font-semibold capitalize"
             style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--muted)' }}
           >
-            {service.category}
+            {t(`cat.${service.category}` as 'cat.core')}
           </span>
         </div>
 
@@ -176,9 +180,9 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
             minHeight: '56px',
             boxShadow: '0 4px 24px rgba(0,0,0,0.4)',
           }}
-          aria-label={`Add ${service.name} to cart`}
+          aria-label={`${t('det.addToCart')}: ${svcName(service)}`}
         >
-          <span>Add to Cart</span>
+          <span>{t('det.addToCart')}</span>
           <span
             className="font-bold"
             style={{ fontFamily: 'Space Grotesk, sans-serif', color: '#E2E8F0' }}

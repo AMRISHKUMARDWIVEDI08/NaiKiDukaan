@@ -1,11 +1,12 @@
 /**
- * App — Unisex Hub
+ * App — NaiKiDukaan
  * Tab-based routing shell. All logic lives in component files.
  * No routing library needed — single-level tab navigation with back stack.
  */
 
-import { useState, useCallback } from 'react'
-import { useAccount } from 'wagmi'
+import { useState, useCallback, useEffect, useRef } from 'react'
+import { useAccount, useSwitchChain } from 'wagmi'
+import { toast } from 'sonner'
 import { Header }              from '@/components/Header'
 import { TabBar }              from '@/components/TabBar'
 import { HomeScreen }          from '@/components/HomeScreen'
@@ -17,11 +18,32 @@ import { ProfileScreen }       from '@/components/ProfileScreen'
 import { PaymentSheet }        from '@/components/PaymentSheet'
 import type { Service, CartItem, BookingFormData } from '@/types'
 import { createBooking, updateBooking, getBookingById } from '@/lib/bookings'
+import { LanguageProvider } from '@/components/LanguageProvider'
+import { useLang } from '@/lib/langContext'
+import { PAYMENT_SPOKEN, speak } from '@/lib/i18n'
 
 type Tab = 'home' | 'services' | 'pricelist' | 'cart' | 'profile'
 
-export default function App() {
-  const { address: connectedAddress } = useAccount()
+const ARC_TESTNET_CHAIN_ID = 5042002
+
+function AppInner() {
+  const { address: connectedAddress, chainId: walletChainId, isConnected } = useAccount()
+  const { switchChain } = useSwitchChain()
+  const { lang } = useLang()
+  const switchPrompted = useRef<string | null>(null)
+
+  // On connect, ask the wallet (once per address) to switch to Arc Testnet.
+  // The wallet shows its own approve prompt; rejection is reported, never forced.
+  useEffect(() => {
+    if (!isConnected || !connectedAddress) { switchPrompted.current = null; return }
+    if (walletChainId === ARC_TESTNET_CHAIN_ID) return
+    if (switchPrompted.current === connectedAddress) return
+    switchPrompted.current = connectedAddress
+    switchChain(
+      { chainId: ARC_TESTNET_CHAIN_ID },
+      { onError: () => toast.info('Please switch your wallet to Arc Testnet (chain 5042002) to pay.') },
+    )
+  }, [isConnected, connectedAddress, walletChainId, switchChain])
   const [activeTab, setActiveTab]               = useState<Tab>('home')
   const [servicesCategory, setServicesCategory] = useState<string>('all')
   const [detailService, setDetailService]       = useState<Service | null>(null)
@@ -95,7 +117,9 @@ export default function App() {
       walletAddress,
       paidAt: new Date().toISOString(),
     })
-  }, [activeBookingId])
+    // Only reached after the on-chain Transfer log was verified in PaymentSheet.
+    speak(lang, PAYMENT_SPOKEN[lang])
+  }, [activeBookingId, lang])
 
   const handleSelectService = useCallback((service: Service) => {
     setDetailService(service)
@@ -144,7 +168,7 @@ export default function App() {
     }
 
     if (activeTab === 'pricelist') {
-      return <PriceListScreen onBack={() => setActiveTab('home')} />
+      return <PriceListScreen onBack={() => setActiveTab('home')} onSelectService={handleSelectService} />
     }
 
     if (activeTab === 'cart') {
@@ -188,5 +212,13 @@ export default function App() {
         />
       )}
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <LanguageProvider>
+      <AppInner />
+    </LanguageProvider>
   )
 }

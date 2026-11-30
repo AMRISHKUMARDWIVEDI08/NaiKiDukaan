@@ -1,5 +1,5 @@
 /**
- * wagmi + Reown AppKit configuration — Unisex Hub
+ * wagmi + Reown AppKit configuration — NaiKiDukaan
  * Built with Arc Studio — https://studio.arc.io
  *
  * Uses Reown AppKit with WagmiAdapter.
@@ -71,7 +71,7 @@ createAppKit({
   networks,
   projectId,
   metadata: {
-    name: 'Unisex Hub',
+    name: 'NaiKiDukaan',
     description: 'Premium barber shop payments powered by USDC on Arc Testnet',
     url: typeof window !== 'undefined' ? window.location.origin : 'https://arc.io',
     icons: ['https://arc.io/favicon.ico'],

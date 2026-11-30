@@ -1,6 +1,8 @@
 /**
  * TabBar — floating dark-glass dock: Home, Services, Price List, Cart, Profile.
  */
+import { useLang } from '@/lib/langContext'
+
 interface Props {
   activeTab: string
   cartCount: number
@@ -78,6 +80,7 @@ function ProfileIcon({ active }: { active: boolean; count?: number }) {
 }
 
 export function TabBar({ activeTab, cartCount, onTabChange }: Props) {
+  const { t } = useLang()
   return (
     <nav
       className="fixed left-0 right-0 z-40 flex justify-center px-3 pointer-events-none"
@@ -112,7 +115,7 @@ export function TabBar({ activeTab, cartCount, onTabChange }: Props) {
                 border: active ? '1px solid rgba(226,232,240,0.28)' : '1px solid transparent',
                 boxShadow: active ? 'inset 0 1px 0 rgba(248,250,252,0.12)' : 'none',
               }}
-              aria-label={tab.label}
+              aria-label={t(`nav.${tab.id}` as 'nav.home')}
               aria-current={active ? 'page' : undefined}
             >
               <div style={{ color: active ? '#F8FAFC' : '#94A3B8' }}>
@@ -125,7 +128,7 @@ export function TabBar({ activeTab, cartCount, onTabChange }: Props) {
                 className="text-xs font-semibold leading-none"
                 style={{ color: active ? '#F8FAFC' : '#94A3B8' }}
               >
-                {tab.label}
+                {t(`nav.${tab.id}` as 'nav.home')}
               </span>
             </button>
           )

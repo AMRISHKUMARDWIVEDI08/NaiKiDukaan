@@ -1,4 +1,4 @@
-# Netlify configuration for Unisex Hub
+# Netlify configuration for NaiKiDukaan
 #
 # /rpc proxy: balance reads go through unisexhub.netlify.app/rpc instead of
 # calling rpc.testnet.arc.io directly. Brave Shields on Android blocks unknown

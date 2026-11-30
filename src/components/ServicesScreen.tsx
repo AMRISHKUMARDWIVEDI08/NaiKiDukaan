@@ -4,14 +4,11 @@
  */
 import { useState } from 'react'
 import { USDC_SERVICES } from '@/data/services'
+import { useLang } from '@/lib/langContext'
 import type { Service, ServiceCategory } from '@/types'
 
-const CATEGORY_TABS: { id: ServiceCategory | 'all'; label: string }[] = [
-  { id: 'all',      label: 'All' },
-  { id: 'hair',     label: 'Hair' },
-  { id: 'grooming', label: 'Grooming' },
-  { id: 'beauty',   label: 'Beauty' },
-  { id: 'care',     label: 'Care' },
+const CATEGORY_TABS: { id: ServiceCategory | 'all' }[] = [
+  { id: 'all' }, { id: 'core' }, { id: 'desi' }, { id: 'combo' },
 ]
 
 interface Props {
@@ -21,8 +18,9 @@ interface Props {
 }
 
 export function ServicesScreen({ onSelectService, onBack, initialCategory }: Props) {
+  const { t, svcName } = useLang()
   const [query, setQuery] = useState('')
-  const validCategories: Array<ServiceCategory | 'all'> = ['all', 'hair', 'grooming', 'beauty', 'care']
+  const validCategories: Array<ServiceCategory | 'all'> = ['all', 'core', 'desi', 'combo']
   const startCat = (initialCategory && validCategories.includes(initialCategory as ServiceCategory | 'all'))
     ? initialCategory as ServiceCategory | 'all'
     : 'all'
@@ -30,7 +28,7 @@ export function ServicesScreen({ onSelectService, onBack, initialCategory }: Pro
 
   const filtered = USDC_SERVICES.filter(s => {
     const matchCat = activeCategory === 'all' || s.category === activeCategory
-    const matchQ = !query || s.name.toLowerCase().includes(query.toLowerCase())
+    const matchQ = !query || (s.name + ' ' + svcName(s)).toLowerCase().includes(query.toLowerCase())
     return matchCat && matchQ
   })
 
@@ -57,7 +55,7 @@ export function ServicesScreen({ onSelectService, onBack, initialCategory }: Pro
             className="font-bold text-xl flex-1"
             style={{ fontFamily: 'Space Grotesk, sans-serif', color: 'var(--ink)', letterSpacing: '-0.03em' }}
           >
-            Services
+            {t('nav.services')}
           </h2>
           {/* Search */}
           <div className="relative">
@@ -65,7 +63,7 @@ export function ServicesScreen({ onSelectService, onBack, initialCategory }: Pro
               type="search"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search…"
+              placeholder={t('svc.search')}
               className="rounded-xl text-[15px] pl-9 pr-3"
               style={{
                 background: 'var(--surface)',
@@ -100,7 +98,7 @@ export function ServicesScreen({ onSelectService, onBack, initialCategory }: Pro
                   minHeight: '36px',
                 }}
               >
-                {tab.label}
+                {t(`cat.${tab.id}` as 'cat.all')}
               </button>
             )
           })}
@@ -114,7 +112,7 @@ export function ServicesScreen({ onSelectService, onBack, initialCategory }: Pro
             className="text-[13px] font-bold uppercase tracking-widest"
             style={{ color: 'var(--muted)', letterSpacing: '0.12em' }}
           >
-            {activeCategory === 'all' ? 'All Services' : `${activeCategory.charAt(0).toUpperCase() + activeCategory.slice(1)} Services`}
+            {t(`cat.${activeCategory}` as 'cat.all')}
             <span className="ml-2 font-normal normal-case" style={{ color: 'var(--subtle)' }}>
               · Pay with USDC
             </span>
@@ -135,7 +133,7 @@ export function ServicesScreen({ onSelectService, onBack, initialCategory }: Pro
                 <path d="M17 17l6 6" stroke="var(--muted)" strokeWidth="1.5" strokeLinecap="round"/>
               </svg>
             </div>
-            <p className="text-[15px] text-center" style={{ color: 'var(--muted)' }}>No services match your search.</p>
+            <p className="text-[15px] text-center" style={{ color: 'var(--muted)' }}>{t('svc.noMatch')}</p>
           </div>
         ) : (
           <ul className="card-grid pt-1" role="list">
@@ -145,7 +143,7 @@ export function ServicesScreen({ onSelectService, onBack, initialCategory }: Pro
                   onClick={() => onSelectService(service)}
                   className="w-full text-left rounded-2xl overflow-hidden transition-all active:scale-[0.98]"
                   style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-                  aria-label={`${service.name} – $${service.price} USDC, ${service.duration}`}
+                  aria-label={`${svcName(service)} – $${service.price} USDC${service.duration ? `, ${service.duration}` : ''}`}
                 >
                   <div className="flex items-stretch gap-0">
                     {/* Image — taller, left-anchored */}
@@ -159,7 +157,7 @@ export function ServicesScreen({ onSelectService, onBack, initialCategory }: Pro
                     >
                       <img
                         src={service.image}
-                        alt={service.name}
+                        alt={svcName(service)}
                         loading="lazy"
                         className="w-full h-full object-cover"
                         onError={e => { (e.currentTarget).style.opacity = '0' }}
@@ -170,9 +168,9 @@ export function ServicesScreen({ onSelectService, onBack, initialCategory }: Pro
                     <div className="flex-1 flex flex-col justify-between p-3.5">
                       <div>
                         <p className="font-semibold text-[15px] leading-snug" style={{ color: 'var(--ink)' }}>
-                          {service.name}
+                          {svcName(service)}
                         </p>
-                        <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>{service.duration}</p>
+                        {service.duration && <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>{service.duration}</p>}
                         <p className="text-[13px] mt-1 leading-relaxed line-clamp-2" style={{ color: 'var(--subtle)' }}>
                           {service.description}
                         </p>
