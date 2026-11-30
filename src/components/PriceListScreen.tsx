@@ -13,9 +13,9 @@ type Tab = ServiceCategory | 'all'
 
 const TABS: Tab[] = ['all', 'core', 'desi', 'combo']
 const SECTIONS: { id: ServiceCategory; image: string }[] = [
-  { id: 'core',  image: '/images/services/classic-haircut.svg' },
-  { id: 'desi',  image: '/images/services/hair-styling.svg' },
-  { id: 'combo', image: '/images/services/cut-beard-combo.svg' },
+  { id: 'core',  image: '/images/services/category-core.webp' },
+  { id: 'desi',  image: '/images/services/category-desi.webp' },
+  { id: 'combo', image: '/images/services/category-combos.webp' },
 ]
 
 interface Props {
@@ -80,21 +80,22 @@ export function PriceListScreen({ onBack, onSelectService }: Props) {
             style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
           >
             <div className="relative">
-              <div className="h-20 w-full overflow-hidden" style={{ background: 'linear-gradient(135deg,#1B1F27,#0B0D10)' }}>
+              <div className="w-full overflow-hidden" style={{ aspectRatio: '2 / 1', background: 'linear-gradient(135deg,#1B1F27,#0B0D10)' }}>
                 <img
                   src={section.image}
                   alt=""
                   aria-hidden="true"
                   loading="lazy"
-                  className="w-full h-full object-cover opacity-60"
+                  className="w-full h-full object-cover"
+                  style={{ filter: 'none' }}
                   onError={e => { (e.currentTarget).style.opacity = '0' }}
                 />
               </div>
               <div
                 className="absolute inset-0 flex items-center px-4"
-                style={{ background: 'linear-gradient(90deg,rgba(11,13,16,0.85) 0%,transparent 100%)' }}
+                style={{ background: 'linear-gradient(90deg, rgba(11,13,16,0.72) 0%, rgba(11,13,16,0.4) 40%, rgba(11,13,16,0) 75%)' }}
               >
-                <h3 className="serif font-bold text-base" style={{ color: 'var(--ink)' }}>
+                <h3 className="serif font-bold text-lg" style={{ color: '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.55)' }}>
                   {t(`cat.${section.id}` as 'cat.core')}
                 </h3>
               </div>
