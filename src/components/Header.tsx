@@ -107,7 +107,7 @@ export function Header({ onTabChange }: HeaderProps) {
         {/* Wallet buttons */}
         <div className="flex items-center gap-2">
           <BraveConnectButton />
-          <AppKitButton balance="hide" size="sm" label="Connect" loadingLabel="Connecting…" />
+          <AppKitButton balance="hide" size="sm" label="Connect Wallet" loadingLabel="Connecting…" />
         </div>
       </div>
       {/* Language selector */}

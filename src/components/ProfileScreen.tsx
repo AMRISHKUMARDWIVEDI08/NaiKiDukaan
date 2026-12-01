@@ -4,7 +4,7 @@
  */
 import { useLang } from '@/lib/langContext'
 import { useAccount, useChainId } from 'wagmi'
-import { AppKitButton } from '@reown/appkit/react'
+import { AppKitButton, useDisconnect } from '@reown/appkit/react'
 import { BalanceCard } from './BalanceCard'
 
 const ARC_TESTNET_CHAIN_ID = 5042002
@@ -22,6 +22,7 @@ export function ProfileScreen({ onTabChange }: Props) {
   const { isConnected, address } = useAccount()
   const chainId = useChainId()
   const onArc = chainId === ARC_TESTNET_CHAIN_ID
+  const { disconnect } = useDisconnect()
 
   return (
     <div className="flex flex-col app-container app-narrow px-4 pt-6 pb-28 gap-5">
@@ -108,6 +109,17 @@ export function ProfileScreen({ onTabChange }: Props) {
                 </svg>
               </div>
             </div>
+          </div>
+
+          {/* Disconnect */}
+          <div className="px-4 py-3" style={{ borderTop: '1px solid var(--border)' }}>
+            <button
+              onClick={() => { void disconnect() }}
+              className="w-full rounded-xl text-[15px] font-semibold transition-all active:scale-[0.99]"
+              style={{ minHeight: '48px', background: 'rgba(224,107,107,0.1)', border: '1px solid rgba(224,107,107,0.35)', color: 'var(--danger)' }}
+            >
+              Disconnect
+            </button>
           </div>
         </div>
       ) : (

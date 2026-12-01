@@ -5,7 +5,7 @@
  * Uses Reown AppKit with WagmiAdapter.
  * Arc Testnet (chain ID 5042002) is defined via defineChain since it is not
  * in @reown/appkit/networks. All RPC and explorer values come from
- * the verified Arc Studio onchain-facts registry — nothing hardcoded.
+ * the verified Arc Studio onchain-facts registry.
  *
  * Brave Wallet on Android connects as an injected provider (EIP-6963).
  * WalletConnect (VITE_REOWN_PROJECT_ID) additionally enables MetaMask Mobile,
@@ -45,8 +45,16 @@ export const arcTestnetChain = defineChain({
 registerChain(arcTestnetChain.id, 'https://rpc.testnet.arc.io')
 
 // ── Project ID ───────────────────────────────────────────────────────────────
-// Read from .env — never hardcoded. Set VITE_REOWN_PROJECT_ID in .env.
-const projectId = (import.meta.env.VITE_REOWN_PROJECT_ID as string) ?? ''
+// A Reown / WalletConnect project id is a PUBLIC identifier (it ships in every
+// browser bundle), not a secret. Order: VITE_REOWN_PROJECT_ID, then
+// NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID, then the default below so hosts that
+// build without a .env file (e.g. Git-connected Vercel) still work.
+// In the Reown dashboard, allow every domain this app runs on.
+const DEFAULT_PROJECT_ID = 'ee6f9f911e1b0b8526ce31bc2660ee13'
+const projectId =
+  (import.meta.env.VITE_REOWN_PROJECT_ID as string | undefined)?.trim() ||
+  (import.meta.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID as string | undefined)?.trim() ||
+  DEFAULT_PROJECT_ID
 
 // ── Networks ─────────────────────────────────────────────────────────────────
 // Arc Testnet is the primary chain. Mainnet is included for ENS resolution only.
@@ -76,10 +84,15 @@ createAppKit({
     url: typeof window !== 'undefined' ? window.location.origin : 'https://arc.io',
     icons: ['https://arc.io/favicon.ico'],
   },
+  // The modal is opened ONLY by the user tapping a connect button (AppKitButton).
+  // Nothing in the app calls open() on load, and extra features stay off so no
+  // additional widgets or network calls run in the background.
   features: {
     analytics: false,
     email: false,
     socials: false,
+    onramp: false,
+    swaps: false,
   },
   // allWallets: SHOW ensures the "All Wallets" button is always visible.
   // On Android Brave with internet, Brave appears first (EIP-6963 + featuredWalletIds).

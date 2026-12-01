@@ -4,8 +4,8 @@
  * No routing library needed — single-level tab navigation with back stack.
  */
 
-import { useState, useCallback, useEffect, useRef } from 'react'
-import { useAccount, useSwitchChain } from 'wagmi'
+import { useState, useCallback } from 'react'
+import { useAccount, useAccountEffect, useSwitchChain } from 'wagmi'
 import { toast } from 'sonner'
 import { Header }              from '@/components/Header'
 import { TabBar }              from '@/components/TabBar'
@@ -28,23 +28,22 @@ type Tab = 'home' | 'services' | 'bookings' | 'cart' | 'profile'
 const ARC_TESTNET_CHAIN_ID = 5042002
 
 function AppInner() {
-  const { address: connectedAddress, chainId: walletChainId, isConnected } = useAccount()
+  const { address: connectedAddress } = useAccount()
   const { switchChain } = useSwitchChain()
   const { lang } = useLang()
-  const switchPrompted = useRef<string | null>(null)
 
-  // On connect, ask the wallet (once per address) to switch to Arc Testnet.
-  // The wallet shows its own approve prompt; rejection is reported, never forced.
-  useEffect(() => {
-    if (!isConnected || !connectedAddress) { switchPrompted.current = null; return }
-    if (walletChainId === ARC_TESTNET_CHAIN_ID) return
-    if (switchPrompted.current === connectedAddress) return
-    switchPrompted.current = connectedAddress
-    switchChain(
-      { chainId: ARC_TESTNET_CHAIN_ID },
-      { onError: () => toast.info('Please switch your wallet to Arc Testnet (chain 5042002) to pay.') },
-    )
-  }, [isConnected, connectedAddress, walletChainId, switchChain])
+  // After the user connects a wallet, ask it to switch to Arc Testnet. The wallet
+  // shows its own approve prompt. Restored sessions (isReconnected) are skipped so
+  // nothing pops up when the page loads; payments still check the network again.
+  useAccountEffect({
+    onConnect({ chainId: connectedChainId, isReconnected }) {
+      if (isReconnected || connectedChainId === ARC_TESTNET_CHAIN_ID) return
+      switchChain(
+        { chainId: ARC_TESTNET_CHAIN_ID },
+        { onError: () => toast.info('Please switch your wallet to Arc Testnet (chain 5042002) to pay.') },
+      )
+    },
+  })
   const [activeTab, setActiveTab]               = useState<Tab>('home')
   const [servicesCategory, setServicesCategory] = useState<string>('all')
   const [servicesView, setServicesView]         = useState<ServicesView>('cards')

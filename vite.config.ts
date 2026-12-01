@@ -4,6 +4,8 @@ import path from 'path'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 
 export default defineConfig({
+  // Public values only. NEXT_PUBLIC_* is accepted so the WalletConnect id can use either name.
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   plugins: [react(), nodePolyfills()],
   resolve: {
     alias: {
