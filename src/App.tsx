@@ -22,6 +22,7 @@ import { createBooking, updateBooking, getBookingById } from '@/lib/bookings'
 import { LanguageProvider } from '@/components/LanguageProvider'
 import { useLang } from '@/lib/langContext'
 import { PAYMENT_SPOKEN, speak } from '@/lib/i18n'
+import { WelcomeMusic } from '@/components/WelcomeMusic'
 
 type Tab = 'home' | 'services' | 'bookings' | 'cart' | 'profile'
 
@@ -218,6 +219,7 @@ function AppInner() {
   return (
     <div className="min-h-dvh" style={{ background: 'var(--bg-gradient)' }}>
       <Header activeTab={activeTab} onTabChange={handleTabChange} />
+      <WelcomeMusic />
 
       <main className={`app-container ${showCartBar ? 'pb-48' : 'pb-32'}`}>
         {renderContent()}
