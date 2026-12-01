@@ -1,5 +1,5 @@
 /**
- * TabBar — floating dark-glass dock: Home, Services, Price List, Cart, Profile.
+ * TabBar — floating dark-glass dock: Home, Services, Bookings, Cart, Profile.
  */
 import { useLang } from '@/lib/langContext'
 
@@ -12,7 +12,7 @@ interface Props {
 const TABS = [
   { id: 'home',      label: 'Home',      icon: HomeIcon      },
   { id: 'services',  label: 'Services',  icon: ScissorsIcon  },
-  { id: 'pricelist', label: 'Price List', icon: ListIcon     },
+  { id: 'bookings',  label: 'Bookings',   icon: TicketIcon   },
   { id: 'cart',      label: 'Cart',      icon: CartIcon      },
   { id: 'profile',   label: 'Profile',   icon: ProfileIcon   },
 ]
@@ -37,14 +37,13 @@ function ScissorsIcon({ active }: { active: boolean; count?: number }) {
     </svg>
   )
 }
-function ListIcon({ active }: { active: boolean; count?: number }) {
+function TicketIcon({ active }: { active: boolean; count?: number }) {
   const c = active ? '#F8FAFC' : 'currentColor'
   return (
     <svg width="24" height="24" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <rect x="3" y="4" width="14" height="12" rx="2" stroke={c} strokeWidth="1.5" />
-      <line x1="7" y1="8" x2="13" y2="8" stroke={c} strokeWidth="1.3" strokeLinecap="round" />
-      <line x1="7" y1="11" x2="13" y2="11" stroke={c} strokeWidth="1.3" strokeLinecap="round" />
-      <line x1="7" y1="14" x2="10" y2="14" stroke={c} strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M3 6.5A1.5 1.5 0 014.5 5h11A1.5 1.5 0 0117 6.5V8a2 2 0 000 4v1.5a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 013 13.5V12a2 2 0 000-4V6.5z"
+        stroke={c} strokeWidth="1.5" strokeLinejoin="round" fill={active ? 'rgba(226,232,240,0.14)' : 'none'} />
+      <path d="M12 5.5v9" stroke={c} strokeWidth="1.3" strokeDasharray="1.6 1.8" strokeLinecap="round" />
     </svg>
   )
 }

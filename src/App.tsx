@@ -10,9 +10,10 @@ import { toast } from 'sonner'
 import { Header }              from '@/components/Header'
 import { TabBar }              from '@/components/TabBar'
 import { HomeScreen }          from '@/components/HomeScreen'
-import { ServicesScreen }      from '@/components/ServicesScreen'
+import { ServicesScreen, type ServicesView } from '@/components/ServicesScreen'
 import { ServiceDetailScreen } from '@/components/ServiceDetailScreen'
-import { PriceListScreen }     from '@/components/PriceListScreen'
+import { BookingsScreen }      from '@/components/BookingsScreen'
+import { FloatingCartBar }     from '@/components/FloatingCartBar'
 import { CartScreen }          from '@/components/CartScreen'
 import { ProfileScreen }       from '@/components/ProfileScreen'
 import { PaymentSheet }        from '@/components/PaymentSheet'
@@ -22,7 +23,7 @@ import { LanguageProvider } from '@/components/LanguageProvider'
 import { useLang } from '@/lib/langContext'
 import { PAYMENT_SPOKEN, speak } from '@/lib/i18n'
 
-type Tab = 'home' | 'services' | 'pricelist' | 'cart' | 'profile'
+type Tab = 'home' | 'services' | 'bookings' | 'cart' | 'profile'
 
 const ARC_TESTNET_CHAIN_ID = 5042002
 
@@ -46,6 +47,7 @@ function AppInner() {
   }, [isConnected, connectedAddress, walletChainId, switchChain])
   const [activeTab, setActiveTab]               = useState<Tab>('home')
   const [servicesCategory, setServicesCategory] = useState<string>('all')
+  const [servicesView, setServicesView]         = useState<ServicesView>('cards')
   const [detailService, setDetailService]       = useState<Service | null>(null)
   const [cartItems, setCartItems]               = useState<CartItem[]>([])
   const [checkoutItems, setCheckoutItems]       = useState<CartItem[]>([])
@@ -73,6 +75,15 @@ function AppInner() {
   }, [])
 
   const clearCart = useCallback(() => setCartItems([]), [])
+
+  // Quick add from a card: stays on the current screen (the floating bar offers the cart)
+  const quickAdd = useCallback((service: Service) => {
+    setCartItems(prev => {
+      const existing = prev.find(i => i.service.id === service.id)
+      if (existing) return prev.map(i => i.service.id === service.id ? { ...i, qty: i.qty + 1 } : i)
+      return [...prev, { service, qty: 1 }]
+    })
+  }, [])
 
   const handleCheckout = useCallback((totalUsdc: string, bookingForm: BookingFormData) => {
     const items = [...cartItems]
@@ -130,12 +141,19 @@ function AppInner() {
     // Support "services:hair" style to pre-select a category
     const [tabName, category] = tab.split(':')
     if (tabName !== 'services') setDetailService(null)
-    if (tabName === 'services' && category) setServicesCategory(category)
-    else if (tabName === 'services') setServicesCategory('all')
+    if (tabName === 'services') {
+      // "services:rates" opens the Rate List view; "services:<cat>" pre-selects a category
+      setServicesView(category === 'rates' ? 'rates' : 'cards')
+      setServicesCategory(category && category !== 'rates' ? category : 'all')
+    }
     setActiveTab(tabName as Tab)
   }, [])
 
   const cartCount = cartItems.reduce((a, i) => a + i.qty, 0)
+  const cartQty: Record<string, number> = Object.fromEntries(cartItems.map(i => [i.service.id, i.qty]))
+  // Sum in integer cents to avoid float drift (same rule as the cart screen)
+  const cartTotalUsdc = (cartItems.reduce((acc, i) => acc + Math.round(parseFloat(i.service.price) * 100) * i.qty, 0) / 100).toFixed(2)
+  const showCartBar = cartCount > 0 && (activeTab === 'home' || (activeTab === 'services' && !detailService))
 
   // Render current view
   const renderContent = () => {
@@ -144,6 +162,9 @@ function AppInner() {
         <HomeScreen
           onTabChange={handleTabChange}
           onSelectService={handleSelectService}
+          cartQty={cartQty}
+          onAdd={quickAdd}
+          onChangeQty={updateQty}
         />
       )
     }
@@ -160,15 +181,20 @@ function AppInner() {
       }
       return (
         <ServicesScreen
+          key={`${servicesView}-${servicesCategory}`}
           initialCategory={servicesCategory}
+          initialView={servicesView}
           onSelectService={s => setDetailService(s)}
           onBack={() => setActiveTab('home')}
+          cartQty={cartQty}
+          onAdd={quickAdd}
+          onChangeQty={updateQty}
         />
       )
     }
 
-    if (activeTab === 'pricelist') {
-      return <PriceListScreen onBack={() => setActiveTab('home')} onSelectService={handleSelectService} />
+    if (activeTab === 'bookings') {
+      return <BookingsScreen />
     }
 
     if (activeTab === 'cart') {
@@ -194,9 +220,13 @@ function AppInner() {
     <div className="min-h-dvh" style={{ background: 'var(--bg-gradient)' }}>
       <Header activeTab={activeTab} onTabChange={handleTabChange} />
 
-      <main className="app-container pb-32">
+      <main className={`app-container ${showCartBar ? 'pb-48' : 'pb-32'}`}>
         {renderContent()}
       </main>
+
+      {showCartBar && (
+        <FloatingCartBar count={cartCount} totalUsdc={cartTotalUsdc} onGoToCart={() => setActiveTab('cart')} />
+      )}
 
       <TabBar activeTab={activeTab} cartCount={cartCount} onTabChange={handleTabChange} />
 

@@ -5,6 +5,7 @@
 import { BalanceCard } from './BalanceCard'
 import { HeroBanner } from './HeroBanner'
 import { QrPayCard } from './QrPayCard'
+import { ServiceCard } from './ServiceCard'
 import { USDC_SERVICES } from '@/data/services'
 import { useLang } from '@/lib/langContext'
 import type { Service } from '@/types'
@@ -12,6 +13,9 @@ import type { Service } from '@/types'
 interface Props {
   onTabChange: (tab: string) => void
   onSelectService: (s: Service) => void
+  cartQty: Record<string, number>
+  onAdd: (s: Service) => void
+  onChangeQty: (id: string, delta: number) => void
 }
 
 /* ── Category shortcut icons (inline SVG, no emoji) ── */
@@ -49,60 +53,7 @@ const CATEGORIES = [
   { id: 'combo', Icon: CareIcon },
 ] as const
 
-function ServiceCard({ service, onClick }: { service: Service; onClick: () => void }) {
-  const { svcName } = useLang()
-  return (
-    <button
-      onClick={onClick}
-      className="text-left rounded-2xl overflow-hidden transition-all active:scale-[0.97] w-full"
-      style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-      aria-label={`${svcName(service)} – $${service.price} USDC`}
-    >
-      {/* Image — 4:3 box so artwork is not cropped */}
-      <div
-        className="w-full overflow-hidden"
-        style={{ aspectRatio: '4 / 3', background: 'linear-gradient(135deg,#1B1F27,#0B0D10)' }}
-      >
-        <img
-          src={service.image}
-          alt={svcName(service)}
-          loading="lazy"
-          className="w-full h-full object-cover"
-          onError={e => { (e.currentTarget).style.opacity = '0' }}
-        />
-      </div>
-      {/* Info */}
-      <div className="p-3.5">
-        <p className="font-semibold text-[15px] leading-snug" style={{ color: 'var(--ink)' }}>
-          {svcName(service)}
-        </p>
-        {service.duration && <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>{service.duration}</p>}
-        <div className="flex items-center justify-between mt-2.5">
-          <div>
-            <span className="display font-bold text-base" style={{ color: 'var(--accent)' }}>
-              ${service.price}
-            </span>
-            <span className="text-[13px] ml-1" style={{ color: 'var(--subtle)' }}>USDC</span>
-          </div>
-          <div
-            className="flex items-center justify-center rounded-full"
-            style={{
-              width: '30px', height: '30px',
-              background: 'var(--platinum-gradient)',
-            }}
-            aria-hidden="true"
-          >
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
-              <path d="M3 8h10M9 4l4 4-4 4" stroke="#0B0D10" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </div>
-        </div>
-      </div>
-    </button>
-  )
-}
-
-export function HomeScreen({ onTabChange, onSelectService }: Props) {
+export function HomeScreen({ onTabChange, onSelectService, cartQty, onAdd, onChangeQty }: Props) {
   const { t } = useLang()
   const featured = USDC_SERVICES.filter(s => ['baal-katna', 'daadhi-setting', 'shahrukh-cut', 'nukkad-grooming-combo'].includes(s.id))
 
@@ -180,7 +131,10 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
             <ServiceCard
               key={service.id}
               service={service}
-              onClick={() => onSelectService(service)}
+              qty={cartQty[service.id] ?? 0}
+              onOpen={onSelectService}
+              onAdd={onAdd}
+              onChangeQty={onChangeQty}
             />
           ))}
         </div>
@@ -220,7 +174,7 @@ export function HomeScreen({ onTabChange, onSelectService }: Props) {
             </p>
           </div>
           <button
-            onClick={() => onTabChange('pricelist')}
+            onClick={() => onTabChange('services:rates')}
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-semibold text-[13px] transition-all active:scale-95"
             style={{
               background: 'var(--accent-dim)',

@@ -2,14 +2,12 @@
  * ProfileScreen — Wallet connection status, balance, and session info.
  * No login/accounts. Shows connected wallet details from wagmi.
  */
-import { useState } from 'react'
+import { useLang } from '@/lib/langContext'
 import { useAccount, useChainId } from 'wagmi'
 import { AppKitButton } from '@reown/appkit/react'
 import { BalanceCard } from './BalanceCard'
-import { getBookingsByWallet, type Booking } from '@/lib/bookings'
 
 const ARC_TESTNET_CHAIN_ID = 5042002
-const ARC_EXPLORER = 'https://explorer.testnet.arc.io'
 
 interface Props {
   onTabChange: (tab: string) => void
@@ -19,14 +17,11 @@ function truncate(addr: string) {
   return addr.slice(0, 6) + '…' + addr.slice(-4)
 }
 
-export function ProfileScreen({ onTabChange: _onTabChange }: Props) {
+export function ProfileScreen({ onTabChange }: Props) {
+  const { t } = useLang()
   const { isConnected, address } = useAccount()
   const chainId = useChainId()
   const onArc = chainId === ARC_TESTNET_CHAIN_ID
-  // Derive bookings during render — reading from localStorage is synchronous.
-  // refreshKey increments when the user taps Refresh; address change also re-derives.
-  const [refreshKey, setRefreshKey] = useState(0)
-  const bookings: Booking[] = (address && refreshKey >= 0) ? getBookingsByWallet(address) : []
 
   return (
     <div className="flex flex-col app-container app-narrow px-4 pt-6 pb-28 gap-5">
@@ -166,137 +161,14 @@ export function ProfileScreen({ onTabChange: _onTabChange }: Props) {
         </div>
       </div>
 
-      {/* Booking history */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-[13px] font-bold uppercase tracking-widest" style={{ color: 'var(--muted)', letterSpacing: '0.12em' }}>
-            My Bookings
-          </p>
-          {bookings.length > 0 && (
-            <button
-              onClick={() => setRefreshKey(k => k + 1)}
-              className="text-[13px] font-semibold px-3 py-1 rounded-lg"
-              style={{ color: 'var(--accent)', background: 'rgba(226,232,240,0.1)' }}
-            >
-              Refresh
-            </button>
-          )}
-        </div>
-
-        {/* localStorage disclaimer */}
-        <div
-          className="rounded-xl px-3 py-2.5 mb-3 flex items-start gap-2"
-          style={{ background: 'rgba(224,166,50,0.06)', border: '1px solid rgba(226,232,240,0.25)' }}
-        >
-          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--subtle)' }}>
-            ⚠ <strong style={{ color: 'var(--muted)' }}>Device-local only.</strong> These bookings are stored in your browser on this device.
-            They are not secure or private — anyone using this device can view them.
-            They are not confirmed appointments. Contact the salon directly to confirm.
-          </p>
-        </div>
-
-        {!isConnected ? (
-          <p className="text-[15px] text-center py-4" style={{ color: 'var(--muted)' }}>
-            Connect your wallet to view bookings.
-          </p>
-        ) : bookings.length === 0 ? (
-          <div
-            className="rounded-2xl p-5 text-center"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-          >
-            <p className="text-[15px]" style={{ color: 'var(--muted)' }}>No bookings yet on this device.</p>
-            <p className="text-[13px] mt-1" style={{ color: 'var(--subtle)' }}>
-              Add services to cart and complete a payment to see a receipt here.
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {bookings.map(b => (
-              <div
-                key={b.id}
-                className="rounded-2xl overflow-hidden"
-                style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-              >
-                {/* Status bar */}
-                <div
-                  className="px-4 py-2.5 flex items-center justify-between"
-                  style={{
-                    background: b.status === 'paid'
-                      ? 'rgba(90,173,122,0.12)'
-                      : b.status === 'failed'
-                        ? 'rgba(224,107,107,0.12)'
-                        : 'rgba(226,232,240,0.1)',
-                    borderBottom: '1px solid var(--border)',
-                  }}
-                >
-                  <span className="mono text-[13px] font-semibold" style={{ color: 'var(--ink-2)' }}>{b.id}</span>
-                  <span
-                    className="text-[13px] font-bold px-2 py-0.5 rounded-full"
-                    style={{
-                      background: b.status === 'paid'
-                        ? 'rgba(90,173,122,0.2)'
-                        : b.status === 'failed'
-                          ? 'rgba(224,107,107,0.2)'
-                          : 'rgba(226,232,240,0.2)',
-                      color: b.status === 'paid' ? '#5aad7a' : b.status === 'failed' ? '#e06b6b' : 'var(--accent)',
-                    }}
-                  >
-                    {b.status === 'paid' ? '✓ Paid' : b.status === 'failed' ? '✗ Failed' : '⏳ Pending'}
-                  </span>
-                </div>
-
-                {/* Details */}
-                <div className="px-4 py-3 flex flex-col gap-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-[13px]" style={{ color: 'var(--muted)' }}>Customer</span>
-                    <span className="text-[13px] font-semibold" style={{ color: 'var(--ink)' }}>{b.customerName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[13px]" style={{ color: 'var(--muted)' }}>Appointment</span>
-                    <span className="text-[13px] font-semibold" style={{ color: 'var(--ink)' }}>
-                      {b.appointmentDate} {b.appointmentTime}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[13px]" style={{ color: 'var(--muted)' }}>Services</span>
-                    <span className="text-[13px] font-semibold text-right max-w-[55%]" style={{ color: 'var(--ink)' }}>
-                      {b.items.map(i => `${i.service.name}${i.qty > 1 ? ` ×${i.qty}` : ''}`).join(', ')}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[13px]" style={{ color: 'var(--muted)' }}>Total</span>
-                    <span className="text-[13px] font-bold" style={{ color: 'var(--accent)' }}>
-                      ${b.totalUsdc} USDC
-                    </span>
-                  </div>
-                  {b.txHash && (
-                    <div className="flex justify-between items-center mt-1">
-                      <span className="text-[13px]" style={{ color: 'var(--muted)' }}>Transaction</span>
-                      <a
-                        href={b.txUrl ?? `${ARC_EXPLORER}/tx/${b.txHash}`}
-                        target="_blank" rel="noopener noreferrer"
-                        className="text-[13px] font-semibold flex items-center gap-1"
-                        style={{ color: 'var(--accent)' }}
-                      >
-                        {truncate(b.txHash)}
-                        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-                          <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-                        </svg>
-                      </a>
-                    </div>
-                  )}
-                  <div className="flex justify-between mt-0.5">
-                    <span className="text-[13px]" style={{ color: 'var(--subtle)' }}>Created</span>
-                    <span className="text-[13px]" style={{ color: 'var(--subtle)' }}>
-                      {new Date(b.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* Bookings now live on their own tab */}
+      <button
+        onClick={() => onTabChange('bookings')}
+        className="w-full rounded-2xl px-4 text-left text-[15px] font-semibold transition-all active:scale-[0.99]"
+        style={{ minHeight: '52px', background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--accent)' }}
+      >
+        {t('bk.view')}
+      </button>
 
       {/* Testnet disclaimer */}
       <div
