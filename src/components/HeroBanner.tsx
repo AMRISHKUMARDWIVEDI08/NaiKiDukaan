@@ -8,6 +8,7 @@
  */
 import { useState } from 'react'
 import { useLang } from '@/lib/langContext'
+import { SpeakerToggle } from './SpeakerToggle'
 
 const CANDIDATES = [
   '/images/nukkad-banner.jpg',
@@ -21,7 +22,7 @@ export function HeroBanner() {
 
   if (idx < CANDIDATES.length) {
     return (
-      <section aria-label="NaiKiDukaan" className="app-container">
+      <section aria-label="NaiKiDukaan" className="app-container relative">
         <img
           src={CANDIDATES[idx]}
           alt="NaiKiDukaan (नाई की दुकान) — Sasta, Sukoon aur Style"
@@ -29,6 +30,7 @@ export function HeroBanner() {
           decoding="async"
           onError={() => setIdx(i => i + 1)}
         />
+        <SpeakerToggle />
       </section>
     )
   }
@@ -70,6 +72,7 @@ export function HeroBanner() {
           {t('hero.sub')}
         </p>
       </div>
+      <SpeakerToggle />
     </section>
   )
 }

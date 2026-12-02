@@ -4,7 +4,7 @@
  * No routing library needed — single-level tab navigation with back stack.
  */
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useAccount, useAccountEffect, useSwitchChain } from 'wagmi'
 import { toast } from 'sonner'
 import { Header }              from '@/components/Header'
@@ -22,6 +22,7 @@ import { createBooking, updateBooking, getBookingById } from '@/lib/bookings'
 import { LanguageProvider } from '@/components/LanguageProvider'
 import { useLang } from '@/lib/langContext'
 import { PAYMENT_SPOKEN, speak } from '@/lib/i18n'
+import { initBackgroundAudio } from '@/lib/bgAudio'
 
 type Tab = 'home' | 'services' | 'bookings' | 'cart' | 'profile'
 
@@ -31,6 +32,9 @@ function AppInner() {
   const { address: connectedAddress } = useAccount()
   const { switchChain } = useSwitchChain()
   const { lang } = useLang()
+
+  // Background music: try to autoplay; if the browser blocks it, start on the first tap.
+  useEffect(() => { initBackgroundAudio() }, [])
 
   // After the user connects a wallet, ask it to switch to Arc Testnet. The wallet
   // shows its own approve prompt. Restored sessions (isReconnected) are skipped so
