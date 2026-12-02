@@ -84,7 +84,7 @@ export function initBackgroundAudio(): void {
 
   audio = new Audio(BGM_SRC)
   audio.loop = true
-  audio.preload = 'auto'
+  audio.preload = 'metadata'
   audio.volume = 0.6
 
   audio.addEventListener('error', () => {
