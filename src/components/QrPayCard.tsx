@@ -1,9 +1,10 @@
 /**
- * QrPayCard — "Scan & Pay with USDC". A standalone card that sits directly
+ * QrPayCard: "Scan & Pay with USDC". A standalone card that sits directly
  * below the hero banner (never over it).
- * Encodes the merchant wallet address so a wallet app can send USDC on Arc
- * Testnet. Payments made this way are NOT tied to a booking or verified
- * receipt; the services below are the verified flow.
+ * Shows the NaiKiDukaan merchant wallet address as a QR code, in text, with a
+ * copy button and a link to the Arc Testnet explorer so anyone can check the
+ * shop's wallet. Payments made by scanning are NOT tied to a booking or a
+ * verified receipt; the services below are the verified flow.
  */
 import { useMemo } from 'react'
 import QRCode from 'qrcode'
@@ -12,6 +13,7 @@ import { useLang } from '@/lib/langContext'
 import { MERCHANT_ADDRESS } from '@/lib/merchant'
 
 const QUIET = 4
+const EXPLORER_ADDRESS_URL = `https://explorer.testnet.arc.io/address/${MERCHANT_ADDRESS}`
 
 function QrSvg({ text }: { text: string }) {
   const { size, path } = useMemo(() => {
@@ -29,12 +31,12 @@ function QrSvg({ text }: { text: string }) {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      width={132}
-      height={132}
+      width="132"
+      height="132"
       role="img"
-      aria-label="QR code of the merchant wallet address"
+      aria-label="QR code of the NaiKiDukaan merchant wallet address"
       shapeRendering="crispEdges"
-      style={{ background: '#F8FAFC', borderRadius: 14, flexShrink: 0 }}
+      style={{ background: '#F8FAFC', borderRadius: 12, padding: 6, flexShrink: 0 }}
     >
       <path d={path} fill="#0B0D10" />
     </svg>
@@ -43,41 +45,69 @@ function QrSvg({ text }: { text: string }) {
 
 export function QrPayCard() {
   const { t } = useLang()
-  const short = `${MERCHANT_ADDRESS.slice(0, 8)}…${MERCHANT_ADDRESS.slice(-6)}`
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(MERCHANT_ADDRESS)
-      toast.success('Address copied')
+      toast.success(t('qr.copied'))
     } catch {
-      toast.error('Could not copy — select the address manually')
+      toast.error(t('qr.copyFail'))
     }
   }
 
+  const actionStyle = {
+    minHeight: '44px',
+    background: 'var(--surface-strong)',
+    color: 'var(--ink)',
+    border: '1px solid var(--border-strong)',
+  } as const
+
   return (
     <div
-      className="flex flex-col min-[420px]:flex-row items-center min-[420px]:items-start gap-4 rounded-2xl p-4 w-full"
-      style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)' }}
+      className="w-full flex flex-col items-center gap-4 rounded-2xl p-4 min-[420px]:flex-row min-[420px]:items-start"
+      style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
     >
       <QrSvg text={MERCHANT_ADDRESS} />
-      <div className="min-w-0 flex flex-col gap-1.5 text-center min-[420px]:text-left">
+      <div className="min-w-0 w-full flex flex-col gap-2 text-center min-[420px]:text-left">
         <p className="display font-bold text-base leading-snug" style={{ color: 'var(--ink)' }}>
           {t('qr.title')}
         </p>
         <p className="text-[13px] leading-relaxed" style={{ color: 'var(--muted)' }}>
           {t('qr.note')}
         </p>
-        <p className="text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--subtle)' }}>
-          Arc Testnet · 5042002
-        </p>
-        <button
-          onClick={() => { void copy() }}
-          className="mono text-[13px] rounded-lg px-2.5 transition-all active:scale-95 self-center min-[420px]:self-start"
-          style={{ minHeight: '44px', background: 'var(--surface-strong)', color: 'var(--ink-2)', border: '1px solid var(--border)' }}
-          aria-label={`Copy merchant address ${MERCHANT_ADDRESS}`}
-        >
-          {short} ⧉
-        </button>
+
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--subtle)' }}>
+            NaiKiDukaan · {t('qr.merchant')} · Arc Testnet
+          </p>
+          <p
+            className="mt-0.5 break-all text-[12.5px] leading-snug"
+            style={{ color: 'var(--ink)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+          >
+            {MERCHANT_ADDRESS}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-2 min-[420px]:justify-start">
+          <button
+            type="button"
+            onClick={() => void copy()}
+            className="rounded-xl px-3.5 text-[13px] font-bold transition-all active:scale-95"
+            style={actionStyle}
+            aria-label={`${t('qr.copy')} ${MERCHANT_ADDRESS}`}
+          >
+            {t('qr.copy')} ⧉
+          </button>
+          <a
+            href={EXPLORER_ADDRESS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center rounded-xl px-3.5 text-[13px] font-bold transition-all active:scale-95"
+            style={actionStyle}
+          >
+            {t('qr.explorer')} ↗
+          </a>
+        </div>
       </div>
     </div>
   )

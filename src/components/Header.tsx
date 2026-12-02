@@ -8,6 +8,7 @@ import { AppKitButton } from '@reown/appkit/react'
 import { useConnect, useConnectors, useAccount } from 'wagmi'
 import { useLang } from '@/lib/langContext'
 import { LANGS } from '@/lib/i18n'
+import { VolumeKnob } from './VolumeKnob'
 
 const BraveLogo = () => (
   <svg width="16" height="16" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -110,33 +111,36 @@ export function Header({ onTabChange }: HeaderProps) {
           <AppKitButton balance="hide" size="sm" label="Connect Wallet" loadingLabel="Connecting…" />
         </div>
       </div>
-      {/* Language selector */}
-      <div
-        className="app-container flex items-center gap-2 px-4 md:px-8 pb-2 overflow-x-auto"
-        style={{ scrollbarWidth: 'none' }}
-        role="group"
-        aria-label={t('lang.label')}
-      >
-        {LANGS.map(l => {
-          const active = l.code === lang
-          return (
-            <button
-              key={l.code}
-              onClick={() => setLang(l.code)}
-              lang={l.code}
-              aria-pressed={active}
-              className="shrink-0 rounded-full px-3.5 text-[13px] font-semibold transition-all"
-              style={{
-                minHeight: '36px',
-                background: active ? 'var(--platinum-gradient)' : 'var(--surface)',
-                color: active ? '#0B0D10' : 'var(--muted)',
-                border: active ? '1px solid transparent' : '1px solid var(--border)',
-              }}
-            >
-              {l.label}
-            </button>
-          )
-        })}
+      {/* Language selector + music volume knob (own row: never overlaps logo, text or wallet buttons) */}
+      <div className="app-container flex items-center gap-3 px-4 md:px-8 pb-2">
+        <div
+          className="flex flex-1 min-w-0 items-center gap-2 overflow-x-auto"
+          style={{ scrollbarWidth: 'none' }}
+          role="group"
+          aria-label={t('lang.label')}
+        >
+          {LANGS.map(l => {
+            const active = l.code === lang
+            return (
+              <button
+                key={l.code}
+                onClick={() => setLang(l.code)}
+                lang={l.code}
+                aria-pressed={active}
+                className="shrink-0 rounded-full px-3.5 text-[13px] font-semibold transition-all"
+                style={{
+                  minHeight: '36px',
+                  background: active ? 'var(--platinum-gradient)' : 'var(--surface)',
+                  color: active ? '#0B0D10' : 'var(--muted)',
+                  border: active ? '1px solid transparent' : '1px solid var(--border)',
+                }}
+              >
+                {l.label}
+              </button>
+            )
+          })}
+        </div>
+        <VolumeKnob />
       </div>
     </header>
   )

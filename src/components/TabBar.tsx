@@ -1,5 +1,5 @@
 /**
- * TabBar — floating dark-glass dock: Home, Services, Bookings, Cart, Profile.
+ * TabBar — floating dark-glass dock: Home, Services, Bookings, Treasury, Cart, Profile.
  */
 import { useLang } from '@/lib/langContext'
 
@@ -13,6 +13,7 @@ const TABS = [
   { id: 'home',      label: 'Home',      icon: HomeIcon      },
   { id: 'services',  label: 'Services',  icon: ScissorsIcon  },
   { id: 'bookings',  label: 'Bookings',   icon: TicketIcon   },
+  { id: 'treasury',  label: 'Treasury',  icon: TreasuryIcon  },
   { id: 'cart',      label: 'Cart',      icon: CartIcon      },
   { id: 'profile',   label: 'Profile',   icon: ProfileIcon   },
 ]
@@ -68,6 +69,16 @@ function CartIcon({ active, count }: { active: boolean; count: number }) {
     </div>
   )
 }
+function TreasuryIcon({ active }: { active: boolean; count?: number }) {
+  const c = active ? '#F8FAFC' : 'currentColor'
+  return (
+    <svg width="24" height="24" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M2.8 7.6L10 3l7.2 4.6z" stroke={c} strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M5 9.5v5M8.3 9.5v5M11.7 9.5v5M15 9.5v5" stroke={c} strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M3 17h14" stroke={c} strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
 function ProfileIcon({ active }: { active: boolean; count?: number }) {
   const c = active ? '#F8FAFC' : 'currentColor'
   return (
@@ -105,10 +116,10 @@ export function TabBar({ activeTab, cartCount, onTabChange }: Props) {
             <button
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
-              className="relative flex flex-1 flex-col items-center justify-center gap-1 transition-all active:scale-95"
+              className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-all active:scale-95"
               style={{
                 minHeight: '60px',
-                minWidth: '48px',
+                minWidth: '44px',
                 borderRadius: '22px',
                 background: active ? 'rgba(226,232,240,0.10)' : 'transparent',
                 border: active ? '1px solid rgba(226,232,240,0.28)' : '1px solid transparent',
@@ -124,7 +135,7 @@ export function TabBar({ activeTab, cartCount, onTabChange }: Props) {
                 }
               </div>
               <span
-                className="text-xs font-semibold leading-none"
+                className="max-w-full truncate px-0.5 text-[11px] font-semibold leading-none"
                 style={{ color: active ? '#F8FAFC' : '#94A3B8' }}
               >
                 {t(`nav.${tab.id}` as 'nav.home')}

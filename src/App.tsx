@@ -14,6 +14,8 @@ import { ServicesScreen, type ServicesView } from '@/components/ServicesScreen'
 import { ServiceDetailScreen } from '@/components/ServiceDetailScreen'
 import { BookingsScreen }      from '@/components/BookingsScreen'
 import { FloatingCartBar }     from '@/components/FloatingCartBar'
+import { TreasuryScreen }      from '@/components/TreasuryScreen'
+import { Footer }              from '@/components/Footer'
 import { CartScreen }          from '@/components/CartScreen'
 import { ProfileScreen }       from '@/components/ProfileScreen'
 import { PaymentSheet }        from '@/components/PaymentSheet'
@@ -24,7 +26,7 @@ import { useLang } from '@/lib/langContext'
 import { PAYMENT_SPOKEN, speak } from '@/lib/i18n'
 import { initBackgroundAudio } from '@/lib/bgAudio'
 
-type Tab = 'home' | 'services' | 'bookings' | 'cart' | 'profile'
+type Tab = 'home' | 'services' | 'bookings' | 'treasury' | 'cart' | 'profile'
 
 const ARC_TESTNET_CHAIN_ID = 5042002
 
@@ -200,6 +202,10 @@ function AppInner() {
       return <BookingsScreen />
     }
 
+    if (activeTab === 'treasury') {
+      return <TreasuryScreen />
+    }
+
     if (activeTab === 'cart') {
       return (
         <CartScreen
@@ -225,6 +231,7 @@ function AppInner() {
 
       <main className={`app-container ${showCartBar ? 'pb-48' : 'pb-32'}`}>
         {renderContent()}
+        <Footer />
       </main>
 
       {showCartBar && (

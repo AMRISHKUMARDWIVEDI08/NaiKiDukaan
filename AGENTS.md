@@ -108,3 +108,11 @@ None — this demo uses only the pre-deployed USDC ERC-20 at
 - No private keys, seed phrases, or API secrets are ever used by this app
 - `.env` is gitignored and never committed
 - All balances and payment confirmations come from live on-chain data
+
+## Deployed contracts (Arc Testnet, chain 5042002)
+- NaiKiDukaanTreasury: 0xf5e04c5288200f4bAd2fAc406389eAF67500811c
+  - tx: 0xebeb7307b229ccae3f99772b7dc8b5db4d9dde1923971ccabe92d39bf0b5c665
+  - constructor: usdc = 0x3600000000000000000000000000000000000000, treasury = 0xec6dd2224C75e2FC56462D56230a14106d6762fE
+  - only the treasury wallet can withdraw; anyone can sweep the USDC balance to the treasury; no approve/transferFrom.
+  - Frontend reads it from VITE_TREASURY_CONTRACT_ADDRESS (fallback constant in src/lib/treasury.ts).
+- Shop wallet (payments + QR): 0xec6dd2224C75e2FC56462D56230a14106d6762fE (src/lib/merchant.ts, VITE_BARBER_WALLET_ADDRESS).
