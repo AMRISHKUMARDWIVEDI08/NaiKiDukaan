@@ -25,7 +25,7 @@ export function FloatingCartBar({ count, totalUsdc, onGoToCart }: Props) {
         style={{
           maxWidth: '520px',
           minHeight: '52px',
-          background: 'rgba(20,23,29,0.9)',
+          background: 'rgba(14,42,32,0.9)',
           backdropFilter: 'blur(18px)',
           WebkitBackdropFilter: 'blur(18px)',
           border: '1px solid var(--border-strong)',
@@ -38,7 +38,7 @@ export function FloatingCartBar({ count, totalUsdc, onGoToCart }: Props) {
         </span>
         <span
           className="shrink-0 rounded-xl px-3 py-2 text-[14px] font-bold"
-          style={{ background: 'var(--platinum-gradient)', color: '#0B0D10' }}
+          style={{ background: 'var(--platinum-gradient)', color: '#06130E', boxShadow: 'var(--shadow-raised-gold)' }}
         >
           {t('bar.goCart')} →
         </span>

@@ -22,7 +22,7 @@ export function ServiceCard({ service, qty, onOpen, onAdd, onChangeQty }: Props)
   return (
     <div
       className="flex flex-col w-full rounded-2xl overflow-hidden"
-      style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+      style={{ background: 'var(--surface)', border: '1.5px solid var(--border-strong)', boxShadow: 'var(--shadow-raised)' }}
     >
       <button
         onClick={() => onOpen(service)}
@@ -32,7 +32,7 @@ export function ServiceCard({ service, qty, onOpen, onAdd, onChangeQty }: Props)
         {/* 4:3 image box */}
         <div
           className="w-full overflow-hidden"
-          style={{ aspectRatio: '4 / 3', background: 'linear-gradient(135deg,#1B1F27,#0B0D10)' }}
+          style={{ aspectRatio: '4 / 3', background: 'linear-gradient(135deg,#143A2D,#06130E)' }}
         >
           <img
             src={service.image}
@@ -57,7 +57,7 @@ export function ServiceCard({ service, qty, onOpen, onAdd, onChangeQty }: Props)
         style={{ minHeight: '60px' }}
       >
         <div className="min-w-0 leading-tight">
-          <span className="display font-bold text-base tabular-nums" style={{ color: 'var(--accent)' }}>
+          <span className="display font-bold text-base tabular-nums" style={{ color: 'var(--accent-hover)', textShadow: '0 1px 2px rgba(0,0,0,0.6)' }}>
             ${service.price}
           </span>
           <span className="block text-[12px]" style={{ color: 'var(--subtle)' }}>USDC</span>
@@ -66,8 +66,8 @@ export function ServiceCard({ service, qty, onOpen, onAdd, onChangeQty }: Props)
         {qty === 0 ? (
           <button
             onClick={() => onAdd(service)}
-            className="shrink-0 rounded-xl px-3 font-bold text-[14px] transition-all active:scale-95"
-            style={{ minHeight: '44px', background: 'var(--platinum-gradient)', color: '#0B0D10' }}
+            className="raised-press shrink-0 rounded-xl px-3 font-bold text-[14px]"
+            style={{ minHeight: '44px', background: 'var(--platinum-gradient)', color: '#06130E', border: '1px solid #F7DC8F', boxShadow: 'var(--shadow-raised-gold)', textShadow: '0 1px 0 rgba(255,255,255,0.45)' }}
             aria-label={`${t('add.add')}: ${name}`}
           >
             + {t('add.add')}
@@ -75,14 +75,14 @@ export function ServiceCard({ service, qty, onOpen, onAdd, onChangeQty }: Props)
         ) : (
           <div
             className="shrink-0 flex items-center rounded-xl"
-            style={{ height: '44px', border: '1px solid var(--border-strong)', background: 'var(--accent-dim)' }}
+            style={{ height: '44px', border: '1.5px solid var(--border-strong)', background: 'var(--surface-strong)', boxShadow: 'var(--shadow-raised)' }}
             role="group"
             aria-label={name}
           >
             <button
               onClick={() => onChangeQty(service.id, -1)}
               className="flex items-center justify-center font-bold text-lg active:scale-90 transition-all"
-              style={{ width: '34px', height: '44px', color: 'var(--ink)' }}
+              style={{ width: '34px', height: '44px', color: 'var(--accent-hover)' }}
               aria-label={`− ${name}`}
             >
               −
@@ -97,7 +97,7 @@ export function ServiceCard({ service, qty, onOpen, onAdd, onChangeQty }: Props)
             <button
               onClick={() => onChangeQty(service.id, 1)}
               className="flex items-center justify-center font-bold text-lg active:scale-90 transition-all"
-              style={{ width: '34px', height: '44px', color: 'var(--ink)' }}
+              style={{ width: '34px', height: '44px', color: 'var(--accent-hover)' }}
               aria-label={`+ ${name}`}
             >
               +

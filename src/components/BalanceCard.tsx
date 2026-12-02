@@ -71,13 +71,13 @@ export function BalanceCard() {
     <div
       className="rounded-3xl overflow-hidden"
       style={{
-        background: 'linear-gradient(135deg,#14171D 0%,#1B1F27 40%,#0e2a1e 100%)',
-        border: '1px solid rgba(226,232,240,0.3)',
+        background: 'linear-gradient(135deg,#0E2A20 0%,#143A2D 40%,#0e2a1e 100%)',
+        border: '1px solid rgba(230,193,104,0.3)',
         boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
       }}
     >
       {/* Top accent stripe */}
-      <div style={{ height: '2px', background: 'linear-gradient(90deg,#E2E8F0,#F8FAFC,rgba(226,232,240,0.2))' }} />
+      <div style={{ height: '2px', background: 'linear-gradient(90deg,#E6C168,#FBF5E6,rgba(230,193,104,0.2))' }} />
 
       <div className="p-4">
         {/* Label row */}
@@ -85,16 +85,16 @@ export function BalanceCard() {
           <div className="flex items-center gap-2">
             <div
               className="w-7 h-7 rounded-lg flex items-center justify-center"
-              style={{ background: 'rgba(226,232,240,0.15)', border: '1px solid rgba(226,232,240,0.25)' }}
+              style={{ background: 'rgba(230,193,104,0.15)', border: '1px solid rgba(230,193,104,0.25)' }}
               aria-hidden="true"
             >
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                <rect x="2" y="4" width="12" height="9" rx="2" stroke="#E2E8F0" strokeWidth="1.4"/>
-                <path d="M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1" stroke="#E2E8F0" strokeWidth="1.4"/>
-                <circle cx="8" cy="8.5" r="1.5" fill="#E2E8F0"/>
+                <rect x="2" y="4" width="12" height="9" rx="2" stroke="#E6C168" strokeWidth="1.4"/>
+                <path d="M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1" stroke="#E6C168" strokeWidth="1.4"/>
+                <circle cx="8" cy="8.5" r="1.5" fill="#E6C168"/>
               </svg>
             </div>
-            <p className="text-[13px] font-bold uppercase tracking-widest" style={{ color: 'rgba(248,250,252,0.55)', letterSpacing: '0.12em' }}>
+            <p className="text-[13px] font-bold uppercase tracking-widest" style={{ color: 'rgba(251,245,230,0.82)', letterSpacing: '0.12em' }}>
               Available Balance
             </p>
           </div>
@@ -107,14 +107,14 @@ export function BalanceCard() {
               style={{
                 width: '32px', height: '32px',
                 background: 'rgba(255,255,255,0.07)',
-                border: '1px solid rgba(226,232,240,0.2)',
+                border: '1px solid rgba(230,193,104,0.2)',
                 opacity: isFetching ? 0.4 : 1,
                 cursor: isFetching ? 'not-allowed' : 'pointer',
               }}
             >
               <RefreshCw
                 className="size-3.5"
-                style={{ color: 'rgba(248,250,252,0.6)', animation: isFetching ? 'spin 1s linear infinite' : undefined }}
+                style={{ color: 'rgba(251,245,230,0.84)', animation: isFetching ? 'spin 1s linear infinite' : undefined }}
               />
             </button>
           )}
@@ -125,11 +125,11 @@ export function BalanceCard() {
           <div className="py-2">
             <p
               className="font-bold"
-              style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '2.5rem', color: 'rgba(248,250,252,0.2)', letterSpacing: '-0.03em' }}
+              style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '2.5rem', color: 'rgba(251,245,230,0.2)', letterSpacing: '-0.03em' }}
             >
               — —
             </p>
-            <p className="text-[13px] mt-2" style={{ color: 'rgba(248,250,252,0.45)' }}>
+            <p className="text-[13px] mt-2" style={{ color: 'rgba(251,245,230,0.78)' }}>
               Connect wallet to see your balance
             </p>
           </div>
@@ -144,14 +144,14 @@ export function BalanceCard() {
               <AlertTriangle className="size-4 shrink-0" style={{ color: 'var(--danger)' }} />
               <span className="text-[15px] font-bold" style={{ color: 'var(--danger)' }}>{t('bal.unavailable')}</span>
             </div>
-            <p className="text-[13px] leading-relaxed mb-3" style={{ color: 'rgba(248,250,252,0.45)' }}>{errorMessage}</p>
+            <p className="text-[13px] leading-relaxed mb-3" style={{ color: 'rgba(251,245,230,0.78)' }}>{errorMessage}</p>
             <button
               onClick={() => { void refetch() }}
               className="text-[13px] font-bold px-4 py-2 rounded-xl"
               style={{
-                background: 'rgba(226,232,240,0.15)',
+                background: 'rgba(230,193,104,0.15)',
                 color: 'var(--accent)',
-                border: '1px solid rgba(226,232,240,0.35)',
+                border: '1px solid rgba(230,193,104,0.35)',
               }}
             >
               Retry
@@ -167,7 +167,7 @@ export function BalanceCard() {
                 style={{
                   fontFamily: 'Space Grotesk, sans-serif',
                   fontSize: '2.6rem',
-                  color: '#F8FAFC',
+                  background: 'var(--gold-gradient)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.65))',
                   letterSpacing: '-0.04em',
                   opacity: isFetching ? 0.5 : 1,
                   transition: 'opacity 0.3s',
@@ -177,7 +177,7 @@ export function BalanceCard() {
               </span>
               <span
                 className="font-bold mb-1"
-                style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '1.1rem', color: 'rgba(248,250,252,0.5)', letterSpacing: '-0.01em' }}
+                style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '1.1rem', color: 'rgba(251,245,230,0.8)', letterSpacing: '-0.01em' }}
               >
                 USDC
               </span>
@@ -190,7 +190,7 @@ export function BalanceCard() {
                 style={{ background: 'var(--success)', boxShadow: '0 0 6px rgba(90,173,122,0.7)' }}
                 aria-hidden="true"
               />
-              <p className="text-[13px] font-medium" style={{ color: 'rgba(248,250,252,0.55)' }}>
+              <p className="text-[13px] font-medium" style={{ color: 'rgba(251,245,230,0.82)' }}>
                 Connected · {ARC_CHAIN_NAME}
               </p>
               <Wifi className="size-3 ml-auto" style={{ color: 'rgba(90,173,122,0.6)' }} />

@@ -27,7 +27,7 @@ export function PieChart({ slices, title, format, emptyText }: Props) {
 
   if (total <= 0) {
     return (
-      <div className="rounded-2xl p-4" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+      <div className="rounded-2xl p-4" style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}>
         <h3 className="display font-bold text-base mb-2" style={{ color: 'var(--ink)' }}>{title}</h3>
         <p className="text-[14px]" style={{ color: 'var(--muted)' }}>{emptyText}</p>
       </div>
@@ -41,7 +41,7 @@ export function PieChart({ slices, title, format, emptyText }: Props) {
   const shown = active !== null ? slices[active] : null
 
   return (
-    <div className="rounded-2xl p-4" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+    <div className="rounded-2xl p-4" style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}>
       <h3 className="display font-bold text-base mb-3" style={{ color: 'var(--ink)' }}>{title}</h3>
       <div className="flex flex-col items-center gap-4 sm:flex-row">
         <svg viewBox="0 0 100 100" width="170" height="170" role="img" aria-label={title} className="shrink-0">
@@ -62,12 +62,12 @@ export function PieChart({ slices, title, format, emptyText }: Props) {
               />
             ))}
           </g>
-          <text x="50" y="47" textAnchor="middle" fontSize="6" fill="#94A3B8">{shown ? shown.label : 'Total'}</text>
-          <text x="50" y="58" textAnchor="middle" fontSize="8" fontWeight="700" fill="#F8FAFC">
+          <text x="50" y="47" textAnchor="middle" fontSize="6" fill="#D8CDAE">{shown ? shown.label : 'Total'}</text>
+          <text x="50" y="58" textAnchor="middle" fontSize="8" fontWeight="700" fill="#FBF5E6">
             {format(shown ? shown.value : total)}
           </text>
           {shown && (
-            <text x="50" y="67" textAnchor="middle" fontSize="5.5" fill="#94A3B8">
+            <text x="50" y="67" textAnchor="middle" fontSize="5.5" fill="#D8CDAE">
               {Math.round((shown.value / total) * 100)}%
             </text>
           )}

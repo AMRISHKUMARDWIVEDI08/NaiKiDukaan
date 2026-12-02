@@ -28,10 +28,10 @@ export function RateList({ services, onSelectService }: Props) {
         <div
           key={section.id}
           className="rounded-2xl overflow-hidden"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+          style={{ background: 'var(--surface)', border: '1.5px solid var(--border-strong)', boxShadow: 'var(--shadow-raised)' }}
         >
           <div className="relative">
-            <div className="w-full overflow-hidden" style={{ aspectRatio: '2 / 1', background: 'linear-gradient(135deg,#1B1F27,#0B0D10)' }}>
+            <div className="w-full overflow-hidden" style={{ aspectRatio: '2 / 1', background: 'linear-gradient(135deg,#143A2D,#06130E)' }}>
               <img
                 src={section.image}
                 alt=""
@@ -45,9 +45,9 @@ export function RateList({ services, onSelectService }: Props) {
             </div>
             <div
               className="absolute inset-0 flex items-center px-4"
-              style={{ background: 'linear-gradient(90deg, rgba(11,13,16,0.72) 0%, rgba(11,13,16,0.4) 40%, rgba(11,13,16,0) 75%)' }}
+              style={{ background: 'linear-gradient(90deg, rgba(6,19,14,0.72) 0%, rgba(6,19,14,0.4) 40%, rgba(6,19,14,0) 75%)' }}
             >
-              <h3 className="serif font-bold text-lg" style={{ color: '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.55)' }}>
+              <h3 className="serif font-bold text-lg" style={{ color: '#FBF5E6', textShadow: '0 1px 8px rgba(0,0,0,0.55)' }}>
                 {t(`cat.${section.id}` as 'cat.core')}
               </h3>
             </div>
@@ -80,7 +80,7 @@ export function RateList({ services, onSelectService }: Props) {
 
       <div
         className="rounded-2xl px-4 py-3 md:col-span-2"
-        style={{ background: 'rgba(226,232,240,0.06)', border: '1px solid var(--border)' }}
+        style={{ background: 'rgba(230,193,104,0.06)', border: '1px solid var(--border)' }}
       >
         <p className="text-[13px] leading-relaxed" style={{ color: 'var(--muted)' }}>{t('pl.note')}</p>
       </div>

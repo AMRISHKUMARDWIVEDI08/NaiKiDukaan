@@ -219,7 +219,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
           <motion.section
             className="relative w-full max-w-md overflow-hidden rounded-t-3xl"
             style={{
-              background: 'rgba(11,13,16,0.97)',
+              background: 'rgba(6,19,14,0.97)',
               backdropFilter: 'blur(40px) saturate(200%)',
               WebkitBackdropFilter: 'blur(40px) saturate(200%)',
               borderTop: '1px solid var(--border-strong)',
@@ -231,7 +231,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
             onClick={e => e.stopPropagation()}
           >
             {/* Gold accent strip */}
-            <div className="h-1 w-full" style={{ background: 'linear-gradient(90deg,#E2E8F0 0%,#F8FAFC 50%,#E2E8F0 100%)' }} />
+            <div className="h-1 w-full" style={{ background: 'linear-gradient(90deg,#E6C168 0%,#FBF5E6 50%,#E6C168 100%)' }} />
             {/* Drag handle */}
             <div className="flex justify-center pt-3 pb-1">
               <div className="h-1 w-10 rounded-full" style={{ background: 'var(--subtle)' }} />
@@ -252,7 +252,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
               {items.map(item => (
                 <div key={item.service.id}
                   className="rounded-2xl p-4 mb-3 flex items-center justify-between"
-                  style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                  style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}>
                   <div>
                     <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>{svcName(item.service)}</p>
                     {item.service.duration && <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>{item.service.duration}</p>}
@@ -280,7 +280,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
 
               {/* Recipient row */}
               <div className="rounded-2xl px-4 py-3 mb-4 flex items-center justify-between"
-                style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}>
                 <p className="text-[13px] font-medium" style={{ color: 'var(--muted)' }}>Paying to</p>
                 {barberOk ? (
                   <p className="mono text-[13px] tabular-nums" style={{ color: 'var(--ink-2)' }}>
@@ -293,7 +293,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
 
               {/* Network row */}
               <div className="rounded-2xl px-4 py-3 mb-4 flex items-center justify-between"
-                style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}>
                 <p className="text-[13px] font-medium" style={{ color: 'var(--muted)' }}>Network</p>
                 <p className="text-[13px] font-semibold" style={{ color: 'var(--ink-2)' }}>Arc Testnet · Chain 5042002</p>
               </div>
@@ -351,7 +351,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
               {/* Transfer log verification in progress */}
               {verifyState === 'verifying' && (
                 <div className="rounded-2xl px-4 py-3 mb-4 flex items-center gap-3"
-                  style={{ background:'rgba(226,232,240,0.07)', border:'1px solid var(--border)' }}>
+                  style={{ background:'rgba(230,193,104,0.07)', border:'1px solid var(--border)' }}>
                   <Loader2 className="size-4 shrink-0 animate-spin" style={{ color:'var(--accent)' }} />
                   <p className="text-[13px]" style={{ color:'var(--muted)' }}>Verifying Transfer log on-chain…</p>
                 </div>
@@ -397,7 +397,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
                   {/* Booking details */}
                   {bookingForm && (
                     <div className="rounded-xl px-3 py-3 mt-1 flex flex-col gap-1.5"
-                      style={{ background:'rgba(20,23,29,0.5)', border:'1px solid var(--border)' }}>
+                      style={{ background:'rgba(14,42,32,0.5)', border:'1px solid var(--border)' }}>
                       <p className="text-[13px] font-bold uppercase tracking-widest mb-1" style={{ color:'var(--muted)' }}>Booking Details</p>
                       <div className="flex justify-between">
                         <span className="text-[13px]" style={{ color:'var(--muted)' }}>Name</span>
@@ -439,7 +439,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
                     ? 'rgba(90,173,122,0.15)'
                     : timedOut
                       ? 'rgba(224,166,50,0.15)'
-                      : 'linear-gradient(135deg,#14171D 0%,#1B1F27 100%)',
+                      : 'linear-gradient(135deg,#0E2A20 0%,#143A2D 100%)',
                   color: isFullyConfirmed ? 'var(--success)' : timedOut ? 'var(--accent)' : 'var(--ink)',
                   border: isFullyConfirmed
                     ? '1px solid rgba(90,173,122,0.4)'

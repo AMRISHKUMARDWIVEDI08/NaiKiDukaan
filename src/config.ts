@@ -109,9 +109,9 @@ createAppKit({
   ],
   themeMode: 'dark',
   themeVariables: {
-    '--w3m-accent': '#C9A84C',
-    '--w3m-color-mix': '#0a0a0a',
-    '--w3m-color-mix-strength': 40,
+    '--w3m-accent': '#E6C168',
+    '--w3m-color-mix': '#0B6B4D',
+    '--w3m-color-mix-strength': 8,
     '--w3m-font-family': "'DM Sans', sans-serif",
     '--w3m-border-radius-master': '4px',
   },

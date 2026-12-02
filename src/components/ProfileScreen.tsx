@@ -31,12 +31,12 @@ export function ProfileScreen({ onTabChange }: Props) {
       <div className="flex items-center gap-3 mb-1">
         <div
           className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-          style={{ background: 'linear-gradient(135deg,#14171D,#1B1F27)', border: '1px solid var(--border-strong)' }}
+          style={{ background: 'linear-gradient(135deg,#0E2A20,#143A2D)', border: '1px solid var(--border-strong)' }}
           aria-hidden="true"
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <circle cx="10" cy="7" r="3.5" stroke="#E2E8F0" strokeWidth="1.6"/>
-            <path d="M3 18c0-3.9 3.1-7 7-7s7 3.1 7 7" stroke="#E2E8F0" strokeWidth="1.6" strokeLinecap="round"/>
+            <circle cx="10" cy="7" r="3.5" stroke="#E6C168" strokeWidth="1.6"/>
+            <path d="M3 18c0-3.9 3.1-7 7-7s7 3.1 7 7" stroke="#E6C168" strokeWidth="1.6" strokeLinecap="round"/>
           </svg>
         </div>
         <h2 className="display font-bold text-xl" style={{ color: 'var(--ink)', letterSpacing: '-0.03em' }}>
@@ -51,12 +51,12 @@ export function ProfileScreen({ onTabChange }: Props) {
       {isConnected && address ? (
         <div
           className="rounded-2xl overflow-hidden"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
         >
           {/* Header row */}
           <div
             className="px-4 py-3 flex items-center justify-between"
-            style={{ borderBottom: '1px solid var(--border)', background: 'rgba(20,23,29,0.5)' }}
+            style={{ borderBottom: '1px solid var(--border)', background: 'rgba(14,42,32,0.5)' }}
           >
             <span className="text-[13px] font-bold uppercase tracking-widest" style={{ color: 'var(--muted)', letterSpacing: '0.12em' }}>
               Connected Wallet
@@ -125,11 +125,11 @@ export function ProfileScreen({ onTabChange }: Props) {
       ) : (
         <div
           className="rounded-2xl p-6 flex flex-col items-center gap-4 text-center"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
         >
           <div
             className="w-16 h-16 rounded-full flex items-center justify-center"
-            style={{ background: 'rgba(226,232,240,0.1)', border: '1px solid var(--border-strong)' }}
+            style={{ background: 'rgba(230,193,104,0.1)', border: '1px solid var(--border-strong)' }}
             aria-hidden="true"
           >
             <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
@@ -151,7 +151,7 @@ export function ProfileScreen({ onTabChange }: Props) {
       {/* Payment info section */}
       <div
         className="rounded-2xl px-4 py-4"
-        style={{ background: 'rgba(20,23,29,0.5)', border: '1px solid var(--border)' }}
+        style={{ background: 'rgba(14,42,32,0.5)', border: '1px solid var(--border)' }}
       >
         <p className="text-[13px] font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--muted)', letterSpacing: '0.12em' }}>
           About Payments
@@ -185,7 +185,7 @@ export function ProfileScreen({ onTabChange }: Props) {
       {/* Testnet disclaimer */}
       <div
         className="rounded-2xl px-4 py-3"
-        style={{ background: 'rgba(226,232,240,0.06)', border: '1px solid var(--border)' }}
+        style={{ background: 'rgba(230,193,104,0.06)', border: '1px solid var(--border)' }}
       >
         <p className="text-[13px] leading-relaxed" style={{ color: 'var(--muted)' }}>
           This app operates on <strong style={{ color: 'var(--ink-2)' }}>Arc Testnet</strong> (Chain ID 5042002).

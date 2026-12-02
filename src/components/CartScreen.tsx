@@ -50,7 +50,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
           <button
             onClick={onBack}
             className="flex items-center justify-center rounded-xl"
-            style={{ width: '44px', height: '44px', background: 'var(--surface)', border: '1px solid var(--border)' }}
+            style={{ width: '44px', height: '44px', background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
             aria-label="Back"
           >
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -63,7 +63,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
           <button
             onClick={onClearCart}
             className="flex items-center justify-center rounded-xl"
-            style={{ width: '44px', height: '44px', background: 'var(--surface)', border: '1px solid var(--border)' }}
+            style={{ width: '44px', height: '44px', background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
             aria-label="Clear cart"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -77,7 +77,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
         <div className="flex-1 flex flex-col items-center justify-center gap-4 px-8">
           <div
             className="w-20 h-20 rounded-full flex items-center justify-center"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+            style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
           >
             <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
               <path d="M8 8h2l3 12h10l3-10H11" stroke="var(--muted)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
@@ -91,7 +91,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
           <button
             onClick={onBack}
             className="px-6 py-3 rounded-2xl text-[15px] font-semibold"
-            style={{ background: 'var(--platinum-gradient)', color: '#0B0D10' }}
+            style={{ background: 'var(--platinum-gradient)', color: '#06130E', boxShadow: 'var(--shadow-raised-gold)' }}
           >
             Browse Services
           </button>
@@ -104,11 +104,11 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
               <div
                 key={item.service.id}
                 className="flex items-center gap-3 p-4 rounded-2xl"
-                style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+                style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
               >
                 {/* Thumbnail */}
                 <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0"
-                  style={{ background: 'linear-gradient(135deg,#1B1F27,#0B0D10)' }}>
+                  style={{ background: 'linear-gradient(135deg,#143A2D,#06130E)' }}>
                   <img src={item.service.image} alt={svcName(item.service)} loading="lazy"
                     className="w-full h-full object-cover"
                     onError={e => { (e.currentTarget).style.opacity = '0' }} />
@@ -148,7 +148,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
             {/* Order summary */}
             <div
               className="rounded-2xl p-4 mt-2"
-              style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+              style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
             >
               <div className="flex justify-between mb-2">
                 <span className="text-[15px]" style={{ color: 'var(--muted)' }}>{t('cart.subtotal')}</span>
@@ -168,11 +168,11 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
             {/* Payment method info */}
             <div
               className="rounded-2xl p-4"
-              style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+              style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
             >
               <div className="flex items-center gap-2 mb-2">
                 <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
-                  style={{ background: 'rgba(226,232,240,0.15)' }}>
+                  style={{ background: 'rgba(230,193,104,0.15)' }}>
                   <span style={{ fontSize: '14px' }}>💲</span>
                 </div>
                 <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>{t('cart.payArc')}</p>
@@ -199,7 +199,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
           {/* Booking form */}
           <div
             className="rounded-2xl p-4"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+            style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
           >
             <p className="text-[13px] font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--muted)', letterSpacing: '0.1em' }}>
               Appointment Details
@@ -222,8 +222,9 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
                 maxLength={60}
                 className="w-full rounded-xl px-4 py-3 text-[15px] outline-none transition-all"
                 style={{
-                  background: 'var(--surface-strong)',
-                  border: `1px solid ${formTouched && !nameValid ? 'rgba(224,107,107,0.6)' : 'var(--border)'}`,
+                  background: 'linear-gradient(180deg, #0A2018 0%, #0E2A20 100%)',
+                  boxShadow: 'inset 0 3px 8px rgba(0,0,0,0.55), 0 1px 0 rgba(255,238,176,0.18)',
+                  border: `1.5px solid ${formTouched && !nameValid ? 'rgba(224,107,107,0.6)' : 'rgba(230,193,104,0.55)'}`,
                   color: 'var(--ink)',
                   minHeight: '44px',
                 }}
@@ -246,8 +247,9 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
                 onBlur={() => setFormTouched(true)}
                 className="w-full rounded-xl px-4 py-3 text-[15px] outline-none transition-all"
                 style={{
-                  background: 'var(--surface-strong)',
-                  border: `1px solid ${formTouched && !dateValid ? 'rgba(224,107,107,0.6)' : 'var(--border)'}`,
+                  background: 'linear-gradient(180deg, #0A2018 0%, #0E2A20 100%)',
+                  boxShadow: 'inset 0 3px 8px rgba(0,0,0,0.55), 0 1px 0 rgba(255,238,176,0.18)',
+                  border: `1.5px solid ${formTouched && !dateValid ? 'rgba(224,107,107,0.6)' : 'rgba(230,193,104,0.55)'}`,
                   color: 'var(--ink)',
                   minHeight: '44px',
                   colorScheme: 'dark',
@@ -267,8 +269,9 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
                 onBlur={() => setFormTouched(true)}
                 className="w-full rounded-xl px-4 py-3 text-[15px] outline-none transition-all"
                 style={{
-                  background: 'var(--surface-strong)',
-                  border: `1px solid ${formTouched && !timeValid ? 'rgba(224,107,107,0.6)' : 'var(--border)'}`,
+                  background: 'linear-gradient(180deg, #0A2018 0%, #0E2A20 100%)',
+                  boxShadow: 'inset 0 3px 8px rgba(0,0,0,0.55), 0 1px 0 rgba(255,238,176,0.18)',
+                  border: `1.5px solid ${formTouched && !timeValid ? 'rgba(224,107,107,0.6)' : 'rgba(230,193,104,0.55)'}`,
                   color: 'var(--ink)',
                   minHeight: '44px',
                   colorScheme: 'dark',
@@ -288,7 +291,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
               disabled={formTouched && !formValid}
               className="w-full py-4 rounded-2xl font-bold text-[15px] flex items-center justify-between px-5 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               style={{
-                background: 'linear-gradient(135deg,#14171D 0%,#1B1F27 100%)',
+                background: 'linear-gradient(135deg,#0E2A20 0%,#143A2D 100%)',
                 border: '1px solid var(--border-strong)',
                 color: 'var(--ink)',
                 minHeight: '56px',

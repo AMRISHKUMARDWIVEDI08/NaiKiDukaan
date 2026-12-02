@@ -8,17 +8,17 @@ export default {
     extend: {
       colors: {
         platinum: {
-          DEFAULT: '#E2E8F0',
-          light:   '#F8FAFC',
-          dim:     'rgba(226,232,240,0.08)',
+          DEFAULT: '#E6C168',
+          light:   '#FBF5E6',
+          dim:     'rgba(230,193,104,0.10)',
         },
         obsidian: {
-          DEFAULT: '#0B0D10',
-          card:    '#14171D',
-          light:   '#1B1F27',
+          DEFAULT: '#06130E',
+          card:    '#0E2A20',
+          light:   '#143A2D',
         },
-        pearl:  '#F8FAFC',
-        silver: '#94A3B8',
+        pearl:  '#FBF5E6',
+        silver: '#D8CDAE',
       },
       fontFamily: {
         display: ['Space Grotesk', 'sans-serif'],

@@ -19,7 +19,7 @@ const EXPLORER_TX = 'https://explorer.testnet.arc.io/tx/'
 function statusStyle(status: Booking['status']) {
   if (status === 'paid')   return { fg: '#5aad7a', bg: 'rgba(90,173,122,0.16)' }
   if (status === 'failed') return { fg: '#e06b6b', bg: 'rgba(224,107,107,0.16)' }
-  return { fg: 'var(--accent)', bg: 'rgba(226,232,240,0.12)' }
+  return { fg: 'var(--accent)', bg: 'rgba(230,193,104,0.12)' }
 }
 
 export function BookingsScreen() {
@@ -40,7 +40,7 @@ export function BookingsScreen() {
           <button
             onClick={() => setRefreshKey(k => k + 1)}
             className="rounded-xl px-3 text-[13px] font-semibold"
-            style={{ minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--muted)' }}
+            style={{ minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)', color: 'var(--muted)' }}
           >
             ↻
           </button>
@@ -52,7 +52,7 @@ export function BookingsScreen() {
       {!address ? (
         <div
           className="rounded-2xl px-4 py-8 flex flex-col items-center gap-4 text-center"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
         >
           <p className="text-[15px]" style={{ color: 'var(--muted)' }}>{t('bk.connect')}</p>
           <AppKitButton label="Connect Wallet" balance="hide" />
@@ -60,7 +60,7 @@ export function BookingsScreen() {
       ) : bookings.length === 0 ? (
         <div
           className="rounded-2xl px-4 py-8 text-center"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
         >
           <p className="text-[15px]" style={{ color: 'var(--muted)' }}>{t('bk.empty')}</p>
         </div>
@@ -74,7 +74,7 @@ export function BookingsScreen() {
               <li
                 key={b.id}
                 className="rounded-2xl overflow-hidden"
-                style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+                style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
               >
                 {/* Token + status */}
                 <div className="px-4 py-3 flex items-center justify-between gap-3" style={{ background: st.bg, borderBottom: '1px solid var(--border)' }}>

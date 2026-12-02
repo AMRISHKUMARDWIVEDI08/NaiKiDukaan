@@ -22,27 +22,27 @@ interface Props {
 function HairIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M7 3c0 4 2 6 2 9s-1 4-1 7" stroke="#E2E8F0" strokeWidth="1.8" strokeLinecap="round"/>
-      <path d="M12 2c0 4.5 2.5 7 2.5 10.5s-1 4.5-1 8.5" stroke="#E2E8F0" strokeWidth="1.8" strokeLinecap="round"/>
-      <path d="M17 4c0 3.5 1.5 5.5 1.5 8.5s-1.5 5-1.5 8.5" stroke="#E2E8F0" strokeWidth="1.8" strokeLinecap="round"/>
-      <path d="M5 8 Q9 6 12 8 Q15 6 19 8" stroke="rgba(226,232,240,0.4)" strokeWidth="1" fill="none"/>
+      <path d="M7 3c0 4 2 6 2 9s-1 4-1 7" stroke="#E6C168" strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M12 2c0 4.5 2.5 7 2.5 10.5s-1 4.5-1 8.5" stroke="#E6C168" strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M17 4c0 3.5 1.5 5.5 1.5 8.5s-1.5 5-1.5 8.5" stroke="#E6C168" strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M5 8 Q9 6 12 8 Q15 6 19 8" stroke="rgba(230,193,104,0.4)" strokeWidth="1" fill="none"/>
     </svg>
   )
 }
 function GroomingIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <ellipse cx="12" cy="9" rx="5" ry="6" stroke="#E2E8F0" strokeWidth="1.8"/>
-      <path d="M7 15 Q6 20 8 22 Q10 24 12 23 Q14 24 16 22 Q18 20 17 15" stroke="#E2E8F0" strokeWidth="1.8" strokeLinecap="round" fill="none"/>
-      <path d="M9 15 Q12 18 15 15" stroke="#E2E8F0" strokeWidth="1.4" strokeLinecap="round" fill="none"/>
+      <ellipse cx="12" cy="9" rx="5" ry="6" stroke="#E6C168" strokeWidth="1.8"/>
+      <path d="M7 15 Q6 20 8 22 Q10 24 12 23 Q14 24 16 22 Q18 20 17 15" stroke="#E6C168" strokeWidth="1.8" strokeLinecap="round" fill="none"/>
+      <path d="M9 15 Q12 18 15 15" stroke="#E6C168" strokeWidth="1.4" strokeLinecap="round" fill="none"/>
     </svg>
   )
 }
 function CareIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 21 C12 21 4 15 4 9.5 A4.5 4.5 0 0 1 12 7.5 A4.5 4.5 0 0 1 20 9.5 C20 15 12 21 12 21Z" stroke="#E2E8F0" strokeWidth="1.8" fill="rgba(226,232,240,0.12)"/>
-      <path d="M9 11 Q12 9 15 11" stroke="#E2E8F0" strokeWidth="1.2" strokeLinecap="round"/>
+      <path d="M12 21 C12 21 4 15 4 9.5 A4.5 4.5 0 0 1 12 7.5 A4.5 4.5 0 0 1 20 9.5 C20 15 12 21 12 21Z" stroke="#E6C168" strokeWidth="1.8" fill="rgba(230,193,104,0.12)"/>
+      <path d="M9 11 Q12 9 15 11" stroke="#E6C168" strokeWidth="1.2" strokeLinecap="round"/>
     </svg>
   )
 }
@@ -84,16 +84,17 @@ export function HomeScreen({ onTabChange, onSelectService, cartQty, onAdd, onCha
             <button
               key={id}
               onClick={() => onTabChange(`services:${id}`)}
-              className="flex flex-col items-center gap-2 py-3.5 rounded-2xl transition-all active:scale-95"
+              className="raised-press flex flex-col items-center gap-2 py-3.5 rounded-2xl"
               style={{
                 background: 'var(--surface)',
-                border: '1px solid var(--border)',
+                border: '1.5px solid var(--border-strong)',
+                boxShadow: 'var(--shadow-raised)',
                 minHeight: '76px',
               }}
               aria-label={t(`cat.${id}`)}
             >
               <Icon />
-              <span className="text-[13px] font-semibold" style={{ color: 'var(--muted)' }}>
+              <span className="text-[13px] font-semibold" style={{ color: 'var(--ink-2)' }}>
                 {t(`cat.${id}`)}
               </span>
             </button>
@@ -149,7 +150,7 @@ export function HomeScreen({ onTabChange, onSelectService, cartQty, onAdd, onCha
           className="w-full py-4 rounded-2xl font-bold text-[15px] transition-all active:scale-[0.98]"
           style={{
             background: 'var(--platinum-gradient)',
-            color: '#0B0D10',
+            color: '#06130E',
             minHeight: '52px',
           }}
         >
@@ -163,7 +164,7 @@ export function HomeScreen({ onTabChange, onSelectService, cartQty, onAdd, onCha
       <div className="px-4 pb-5 app-container w-full">
         <div
           className="rounded-2xl p-4 flex items-center justify-between"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
         >
           <div>
             <p className="font-semibold text-[15px]" style={{ color: 'var(--ink)' }}>

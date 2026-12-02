@@ -44,7 +44,7 @@ export function HeroBanner() {
       />
       <div
         className="absolute inset-0"
-        style={{ background: 'linear-gradient(180deg, rgba(11,13,16,0.35) 0%, rgba(11,13,16,0.8) 100%)' }}
+        style={{ background: 'linear-gradient(180deg, rgba(6,19,14,0.35) 0%, rgba(6,19,14,0.8) 100%)' }}
         aria-hidden="true"
       />
       <div className="relative app-container px-5 md:px-8 pt-12 pb-10">
@@ -57,16 +57,16 @@ export function HeroBanner() {
             fontFamily: 'Georgia, Times New Roman, serif',
             fontSize: 'clamp(2.3rem, 9vw, 3.6rem)',
             lineHeight: 1.05,
-            color: '#F8FAFC',
+            color: '#FBF5E6',
             letterSpacing: '-0.02em',
           }}
         >
-          NaiKi<span style={{ color: '#E2E8F0' }}>Dukaan</span>{' '}
-          <span className="font-semibold" style={{ fontSize: '0.5em', color: 'rgba(248,250,252,0.85)', letterSpacing: 0 }}>
+          NaiKi<span style={{ color: '#E6C168' }}>Dukaan</span>{' '}
+          <span className="font-semibold" style={{ fontSize: '0.5em', color: 'rgba(251,245,230,0.85)', letterSpacing: 0 }}>
             ({t('hero.native')})
           </span>
         </h1>
-        <p className="text-[15px] font-medium max-w-[34ch]" style={{ color: 'rgba(248,250,252,0.88)' }}>
+        <p className="text-[15px] font-medium max-w-[34ch]" style={{ color: 'rgba(251,245,230,0.88)' }}>
           {t('hero.sub')}
         </p>
       </div>

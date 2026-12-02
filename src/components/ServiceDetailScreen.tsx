@@ -19,7 +19,7 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
       {/* ── Hero image — taller, full bleed ── */}
       <div
         className="relative overflow-hidden"
-        style={{ height: '280px', background: 'linear-gradient(135deg,#1B1F27,#0B0D10)' }}
+        style={{ height: '280px', background: 'linear-gradient(135deg,#143A2D,#06130E)' }}
       >
         <img
           src={service.image}
@@ -30,7 +30,7 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
         {/* Gradient overlay */}
         <div
           className="absolute inset-0"
-          style={{ background: 'linear-gradient(180deg,rgba(11,13,16,0.55) 0%,transparent 35%,rgba(11,13,16,0.85) 100%)' }}
+          style={{ background: 'linear-gradient(180deg,rgba(6,19,14,0.55) 0%,transparent 35%,rgba(6,19,14,0.85) 100%)' }}
           aria-hidden="true"
         />
 
@@ -40,14 +40,14 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
           className="absolute top-4 left-4 flex items-center justify-center rounded-xl"
           style={{
             width: '44px', height: '44px',
-            background: 'rgba(11,13,16,0.75)',
-            border: '1px solid rgba(226,232,240,0.3)',
+            background: 'rgba(6,19,14,0.75)',
+            border: '1px solid rgba(230,193,104,0.3)',
             backdropFilter: 'blur(8px)',
           }}
           aria-label="Back"
         >
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <path d="M11 4L6 9l5 5" stroke="#F8FAFC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M11 4L6 9l5 5" stroke="#FBF5E6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
 
@@ -56,29 +56,29 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
           <div>
             <h2
               className="font-bold text-2xl leading-tight"
-              style={{ fontFamily: 'Georgia, serif', color: '#F8FAFC' }}
+              style={{ fontFamily: 'Georgia, serif', color: '#FBF5E6' }}
             >
               {svcName(service)}
             </h2>
             <div className={service.duration ? 'flex items-center gap-2 mt-1' : 'hidden'}>
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <circle cx="8" cy="8" r="6" stroke="rgba(248,250,252,0.5)" strokeWidth="1.5"/>
-                <path d="M8 5v3.5l2 1.5" stroke="rgba(248,250,252,0.5)" strokeWidth="1.5" strokeLinecap="round"/>
+                <circle cx="8" cy="8" r="6" stroke="rgba(251,245,230,0.5)" strokeWidth="1.5"/>
+                <path d="M8 5v3.5l2 1.5" stroke="rgba(251,245,230,0.5)" strokeWidth="1.5" strokeLinecap="round"/>
               </svg>
-              <span className="text-[13px]" style={{ color: 'rgba(248,250,252,0.65)' }}>{service.duration}</span>
+              <span className="text-[13px]" style={{ color: 'rgba(251,245,230,0.65)' }}>{service.duration}</span>
             </div>
           </div>
           <div
             className="rounded-2xl px-3 py-2 text-right"
-            style={{ background: 'rgba(11,13,16,0.7)', backdropFilter: 'blur(8px)', border: '1px solid rgba(226,232,240,0.35)' }}
+            style={{ background: 'rgba(6,19,14,0.7)', backdropFilter: 'blur(8px)', border: '1px solid rgba(230,193,104,0.35)' }}
           >
             <p
               className="font-bold text-2xl"
-              style={{ fontFamily: 'Space Grotesk, sans-serif', color: '#E2E8F0', letterSpacing: '-0.03em' }}
+              style={{ fontFamily: 'Space Grotesk, sans-serif', color: '#E6C168', letterSpacing: '-0.03em' }}
             >
               ${service.price}
             </p>
-            <p className="text-[13px]" style={{ color: 'rgba(248,250,252,0.6)' }}>USDC</p>
+            <p className="text-[13px]" style={{ color: 'rgba(251,245,230,0.6)' }}>USDC</p>
           </div>
         </div>
       </div>
@@ -91,7 +91,7 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
           {service.duration && (
             <span
               className="px-3 py-1 rounded-full text-[13px] font-semibold"
-              style={{ background: 'rgba(226,232,240,0.12)', border: '1px solid rgba(226,232,240,0.3)', color: 'var(--accent)' }}
+              style={{ background: 'rgba(230,193,104,0.12)', border: '1px solid rgba(230,193,104,0.3)', color: 'var(--accent)' }}
             >
               {service.duration}
             </span>
@@ -104,7 +104,7 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
           </span>
           <span
             className="px-3 py-1 rounded-full text-[13px] font-semibold capitalize"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--muted)' }}
+            style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)', color: 'var(--muted)' }}
           >
             {t(`cat.${service.category}` as 'cat.core')}
           </span>
@@ -118,7 +118,7 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
         {/* What's included */}
         <div
           className="rounded-2xl px-4 py-4 mb-4"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
         >
           <p
             className="text-[13px] font-bold uppercase tracking-widest mb-3"
@@ -131,11 +131,11 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
               <li key={item} className="flex items-center gap-3">
                 <div
                   className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
-                  style={{ background: 'rgba(226,232,240,0.15)', border: '1px solid rgba(226,232,240,0.4)' }}
+                  style={{ background: 'rgba(230,193,104,0.15)', border: '1px solid rgba(230,193,104,0.4)' }}
                   aria-hidden="true"
                 >
                   <svg width="9" height="9" viewBox="0 0 9 9" fill="none">
-                    <path d="M1.5 4.5L3.5 6.5L7.5 2.5" stroke="#E2E8F0" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                    <path d="M1.5 4.5L3.5 6.5L7.5 2.5" stroke="#E6C168" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
                 </div>
                 <span className="text-[15px]" style={{ color: 'var(--ink-2)' }}>{item}</span>
@@ -147,17 +147,17 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
         {/* Payment info panel */}
         <div
           className="rounded-2xl px-4 py-3.5"
-          style={{ background: 'rgba(20,23,29,0.6)', border: '1px solid rgba(226,232,240,0.25)' }}
+          style={{ background: 'rgba(14,42,32,0.6)', border: '1px solid rgba(230,193,104,0.25)' }}
         >
           <div className="flex items-center gap-2 mb-1.5">
             <div
               className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-              style={{ background: 'rgba(226,232,240,0.2)' }}
+              style={{ background: 'rgba(230,193,104,0.2)' }}
               aria-hidden="true"
             >
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
-                <circle cx="8" cy="8" r="5.5" stroke="#E2E8F0" strokeWidth="1.5"/>
-                <text x="8" y="12" textAnchor="middle" fontSize="8" fill="#E2E8F0" fontFamily="sans-serif" fontWeight="bold">$</text>
+                <circle cx="8" cy="8" r="5.5" stroke="#E6C168" strokeWidth="1.5"/>
+                <text x="8" y="12" textAnchor="middle" fontSize="8" fill="#E6C168" fontFamily="sans-serif" fontWeight="bold">$</text>
               </svg>
             </div>
             <p className="text-[13px] font-bold" style={{ color: 'var(--accent)' }}>Pay with Arc USDC</p>
@@ -174,9 +174,9 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
           onClick={() => onAddToCart(service)}
           className="w-full py-4 rounded-2xl font-bold text-[15px] flex items-center justify-between px-5 transition-all active:scale-[0.98]"
           style={{
-            background: 'linear-gradient(135deg,#14171D 0%,#1f5040 100%)',
-            border: '1px solid rgba(226,232,240,0.5)',
-            color: '#F8FAFC',
+            background: 'linear-gradient(135deg,#0E2A20 0%,#1f5040 100%)',
+            border: '1px solid rgba(230,193,104,0.5)',
+            color: '#FBF5E6',
             minHeight: '56px',
             boxShadow: '0 4px 24px rgba(0,0,0,0.4)',
           }}
@@ -185,7 +185,7 @@ export function ServiceDetailScreen({ service, onBack, onAddToCart }: Props) {
           <span>{t('det.addToCart')}</span>
           <span
             className="font-bold"
-            style={{ fontFamily: 'Space Grotesk, sans-serif', color: '#E2E8F0' }}
+            style={{ fontFamily: 'Space Grotesk, sans-serif', color: '#E6C168' }}
           >
             ${service.price} USDC →
           </span>

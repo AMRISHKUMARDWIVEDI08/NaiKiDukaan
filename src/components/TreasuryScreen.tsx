@@ -17,8 +17,8 @@ import {
 import { PieChart, type Slice } from './PieChart'
 import { VolumeChart } from './VolumeChart'
 
-const PALETTE = ['#E8C766', '#E0242B', '#E2E8F0', '#B8862B', '#94A3B8', '#8A0D14', '#F3D27A', '#64748B']
-const card = { background: 'var(--surface)', border: '1px solid var(--border)' } as const
+const PALETTE = ['#E8C766', '#E0242B', '#E6C168', '#B8862B', '#D8CDAE', '#8A0D14', '#F3D27A', '#B7AB87']
+const card = { background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' } as const
 const usd = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 function Metric({ label, value }: { label: string; value: string }) {
@@ -87,7 +87,7 @@ export function TreasuryScreen() {
       </div>
 
       {/* Total balance */}
-      <section className="rounded-3xl p-5" style={{ background: 'linear-gradient(160deg,#1B1F27,#14171D)', border: '1px solid var(--border-strong)' }} aria-live="polite">
+      <section className="rounded-3xl p-5" style={{ background: 'linear-gradient(160deg,#1A5A42,#0E2A20)', border: '1.5px solid var(--border-strong)', boxShadow: 'var(--shadow-raised)' }} aria-live="polite">
         <p className="text-[13px] font-semibold uppercase tracking-wider" style={{ color: 'var(--muted)' }}>{t('tr.total')}</p>
         {balances.isError ? (
           <div className="mt-2">
@@ -99,8 +99,8 @@ export function TreasuryScreen() {
           </div>
         ) : balances.data ? (
           <>
-            <p className="display mt-1 font-bold tabular-nums" style={{ fontSize: 'clamp(2.4rem, 11vw, 3.6rem)', lineHeight: 1.05, color: 'var(--ink)' }}>
-              ${fmtUsdc(balances.data.total)} <span className="text-lg font-semibold" style={{ color: 'var(--muted)' }}>USDC</span>
+            <p className="display mt-1 font-bold tabular-nums" style={{ fontSize: 'clamp(2.4rem, 11vw, 3.6rem)', lineHeight: 1.05 }}>
+              <span style={{ background: 'var(--gold-gradient)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.65))' }}>${fmtUsdc(balances.data.total)}</span> <span className="text-lg font-semibold" style={{ color: 'var(--muted)' }}>USDC</span>
             </p>
             <p className="mt-1 text-[13px]" style={{ color: 'var(--subtle)' }}>
               {t('tr.live')} · {new Date(balances.dataUpdatedAt).toLocaleTimeString()}
@@ -127,11 +127,11 @@ export function TreasuryScreen() {
       <section className="rounded-2xl p-4 flex flex-col gap-2" style={card}>
         <p className="text-[12px] font-semibold uppercase tracking-wide" style={{ color: 'var(--subtle)' }}>{t('tr.contract')}</p>
         <p className="display text-lg font-bold" style={{ color: 'var(--ink)' }}>NaiKiDukaanTreasury</p>
-        <p className="font-mono text-[12.5px] break-all" style={{ color: 'var(--muted)' }}>{TREASURY_CONTRACT_ADDRESS}</p>
+        <p className="font-mono text-[12.5px] break-all [text-wrap:balance]" style={{ color: 'var(--muted)' }}>{TREASURY_CONTRACT_ADDRESS}</p>
         <div className="flex flex-wrap gap-2 mt-1">
           <a href={addressUrl(TREASURY_CONTRACT_ADDRESS)} target="_blank" rel="noopener noreferrer"
              className="rounded-xl px-4 text-[14px] font-bold inline-flex items-center"
-             style={{ minHeight: '44px', background: 'var(--platinum-gradient)', color: '#0B0D10' }}>
+             style={{ minHeight: '44px', background: 'var(--platinum-gradient)', color: '#06130E', boxShadow: 'var(--shadow-raised-gold)' }}>
             {t('tr.viewContract')} ↗
           </a>
           <button type="button" onClick={() => void copy()} className="rounded-xl px-4 text-[14px] font-semibold"
@@ -184,12 +184,12 @@ export function TreasuryScreen() {
             <ul className="flex flex-col divide-y" style={{ borderColor: 'var(--border)' }}>
               {items.slice(0, shown).map(x => {
                 const dirLabel = x.direction === 'in' ? t('tr.in') : x.direction === 'out' ? t('tr.out') : t('tr.internal')
-                const color = x.direction === 'in' ? '#E8C766' : x.direction === 'out' ? '#E0242B' : '#94A3B8'
+                const color = x.direction === 'in' ? '#E8C766' : x.direction === 'out' ? '#E0242B' : '#D8CDAE'
                 const other = x.direction === 'out' ? x.to : x.from
                 return (
                   <li key={x.id} style={{ borderColor: 'var(--border)' }}>
                     <a href={txUrl(x.hash)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 py-3" style={{ minHeight: '56px' }}>
-                      <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold" style={{ color: '#0B0D10', background: color }}>{dirLabel}</span>
+                      <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold" style={{ color: '#06130E', background: color }}>{dirLabel}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[14px] tabular-nums" style={{ color: 'var(--ink)' }}>
                           {x.direction === 'out' ? t('tr.to') : t('tr.from')} {shortAddr(other)}

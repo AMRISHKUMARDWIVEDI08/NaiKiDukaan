@@ -3,45 +3,71 @@
 @tailwind utilities;
 
 /*
- * NaiKiDukaan — Obsidian & Brushed Platinum luxury theme
- * Palette: obsidian #0B0D10 · slate card #14171D · pearl #F8FAFC
- *          silver #94A3B8 · brushed platinum #E2E8F0
+ * NaiKiDukaan: Royal Gold & Emerald Green village-luxury theme
+ * Palette: emerald black #06130E, emerald cards #0E2A20, ivory #FBF5E6,
+ *          royal gold #E6C168, saffron #F29B2C
  */
 :root {
-  /* Backgrounds */
-  --bg:              #0B0D10;
-  --bg-gradient:     radial-gradient(1200px 600px at 50% -10%, #171B22 0%, #0B0D10 55%, #090B0D 100%);
-  --bg-card:         #14171D;
-  --bg-card-light:   #1B1F27;
-  --bg-ivory:        #14171D;
-  --bg-sage:         #1B1F27;
+  /* Royal Gold & Emerald Green village-luxury theme.
+   * Variable names are kept from the previous theme so every screen follows automatically. */
+  --bg:              #06130E;   /* deep emerald black */
+  --bg-gradient:     radial-gradient(1200px 640px at 50% -12%, #14503B 0%, #08201A 48%, #040E0A 100%);
+  --bg-card:         #0E2A20;
+  --bg-card-light:   #143A2D;
+  --bg-ivory:        #0E2A20;
+  --bg-sage:         #143A2D;
 
-  /* Surfaces (dark glass overlays for sheets/cards) */
-  --surface:         #14171D;
-  --surface-strong:  #1B1F27;
-  --surface-muted:   rgba(20, 23, 29, 0.85);
+  /* Raised 6D surfaces: lit from the top-left, deeper emerald at the bottom-right */
+  --surface:         linear-gradient(155deg, #1A4D3B 0%, #0F2F24 55%, #0A2018 100%);
+  --surface-strong:  linear-gradient(155deg, #226048 0%, #143A2D 55%, #0E2A20 100%);
+  --surface-muted:   rgba(10, 32, 24, 0.88);
 
   /* Text */
-  --ink:             #F8FAFC;   /* pearl white */
-  --ink-2:           #E2E8F0;
-  --ink-dark:        #0B0D10;   /* dark text on platinum surfaces */
-  --muted:           #94A3B8;   /* silver */
-  --subtle:          #7A8699;   /* >= 4.5:1 on obsidian */
+  --ink:             #FBF5E6;   /* ivory */
+  --ink-2:           #F3E7C6;
+  --ink-dark:        #06130E;   /* dark text on gold surfaces */
+  --muted:           #D8CDAE;   /* warm parchment */
+  --subtle:          #C2B693;   /* >= 4.5:1 on the emerald surfaces */
 
-  /* Borders */
-  --border:          rgba(226, 232, 240, 0.12);
-  --border-strong:   rgba(226, 232, 240, 0.38);
+  /* Borders: warm metallic gold */
+  --border:          rgba(230, 193, 104, 0.26);
+  --border-strong:   rgba(242, 155, 44, 0.62);   /* saffron-gold */
 
-  /* Accent — brushed platinum */
-  --accent:          #E2E8F0;
-  --accent-hover:    #F8FAFC;
-  --accent-dim:      rgba(226, 232, 240, 0.08);
+  /* Accent: royal gold */
+  --accent:          #E6C168;
+  --accent-hover:    #F7DC8F;
+  --accent-dim:      rgba(230, 193, 104, 0.12);
+  --saffron:         #F29B2C;
+  --emerald:         #14B07A;
+  --emerald-deep:    #0B6B4D;
+  --emerald-glow:    rgba(20, 176, 122, 0.55);
 
-  /* Brushed platinum metal gradient for primary buttons and highlights */
-  --platinum-gradient: linear-gradient(135deg, #F8FAFC 0%, #CBD5E1 45%, #E2E8F0 70%, #94A3B8 100%);
+  /* Metallic gold gradient for primary buttons and highlights (name kept from the old theme) */
+  --platinum-gradient: linear-gradient(135deg, #FFF3B8 0%, #F0CF70 30%, #D4A12F 62%, #F6DD8E 100%);
+  --gold-gradient:     var(--platinum-gradient);
+
+  /* 6D depth: layered highlights + shadows */
+  --shadow-raised:
+    inset 0 1px 0 rgba(255, 238, 176, 0.30),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.42),
+    0 2px 3px rgba(0, 0, 0, 0.45),
+    0 12px 26px rgba(0, 0, 0, 0.50);
+  --shadow-raised-gold:
+    inset 0 2px 0 rgba(255, 255, 255, 0.70),
+    inset 0 -4px 6px rgba(120, 78, 8, 0.55),
+    0 3px 0 #8A6414,
+    0 10px 18px rgba(0, 0, 0, 0.55),
+    0 0 22px rgba(230, 193, 104, 0.28);
+  --shadow-pressed:
+    inset 0 3px 8px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 238, 176, 0.18);
+  --glow-active:
+    0 0 0 1px rgba(20, 176, 122, 0.75),
+    0 0 18px rgba(20, 176, 122, 0.55),
+    0 0 26px rgba(230, 193, 104, 0.30);
 
   /* States */
-  --focus:           #F8FAFC;
+  --focus:           #F7DC8F;
   --success:         #5aad7a;
   --danger:          #e06b6b;
   --warning:         #e0a84c;
@@ -158,3 +184,17 @@ img {
 img[src^="/images/services/"][src$=".svg"] {
   filter: grayscale(0.88) contrast(1.06) brightness(0.96);
 }
+
+/* Raised tactile press feedback for gold buttons and dock tabs */
+.raised-press { transition: transform 120ms ease, box-shadow 120ms ease; }
+.raised-press:active { transform: translateY(2px); box-shadow: var(--shadow-pressed) !important; }
+
+/* Wallet pop-up + Connect button: AppKit keeps a hidden blue base colour for its primary button,
+   so point it at royal gold (text on it stays dark and readable). `html:root` outranks AppKit's own :root rule. */
+html:root {
+  --apkt-tokens-core-backgroundAccentPrimary-base: #E6C168;
+}
+appkit-button {
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 10px rgba(230, 193, 104, 0.35));
+}
+

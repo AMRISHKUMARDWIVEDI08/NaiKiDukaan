@@ -5,10 +5,10 @@
 import type { ReactNode } from 'react'
 
 const ECOSYSTEM = [
-  { label: 'Circle Faucet Claim', href: 'https://faucet.circle.com/' },
-  { label: 'Arc Scan', href: 'https://explorer.testnet.arc.io/' },
-  { label: 'Circle.com', href: 'https://www.circle.com/usdc' },
-  { label: 'Arc Docs', href: 'https://docs.arc.io/' },
+  { color: '#38BDF8', label: 'Circle Faucet Claim', href: 'https://faucet.circle.com/' },
+  { color: '#A78BFA', label: 'Arc Scan', href: 'https://explorer.testnet.arc.io/' },
+  { color: '#34D399', label: 'Circle.com', href: 'https://www.circle.com/usdc' },
+  { color: '#FBBF24', label: 'Arc Docs', href: 'https://docs.arc.io/' },
 ]
 
 const XIcon = (
@@ -24,11 +24,11 @@ const TelegramIcon = (
   <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
 )
 
-const SOCIALS: { label: string; href: string; icon: ReactNode }[] = [
-  { label: 'X (Twitter)', href: 'https://x.com/amrishjidwivedi', icon: XIcon },
-  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/amrish-kumar-dwivedi-4b8ba326b', icon: LinkedInIcon },
-  { label: 'Discord', href: 'https://discord.com/users/1075691888897708054', icon: DiscordIcon },
-  { label: 'Telegram', href: 'https://t.me/amrishjidwivedi', icon: TelegramIcon },
+const SOCIALS: { bg: string; label: string; href: string; icon: ReactNode }[] = [
+  { bg: '#000000', label: 'X (Twitter)', href: 'https://x.com/amrishjidwivedi', icon: XIcon },
+  { bg: '#0A66C2', label: 'LinkedIn', href: 'https://www.linkedin.com/in/amrish-kumar-dwivedi-4b8ba326b', icon: LinkedInIcon },
+  { bg: '#5865F2', label: 'Discord', href: 'https://discord.com/users/1075691888897708054', icon: DiscordIcon },
+  { bg: '#229ED9', label: 'Telegram', href: 'https://t.me/amrishjidwivedi', icon: TelegramIcon },
 ]
 
 const heading = 'text-[12px] font-bold tracking-[0.14em]'
@@ -41,16 +41,16 @@ export function Footer() {
     >
       <div className="grid gap-6 md:grid-cols-2">
         <section aria-labelledby="eco-heading">
-          <h2 id="eco-heading" className={heading} style={{ color: 'var(--subtle)' }}>CIRCLE ECOSYSTEM</h2>
+          <h2 id="eco-heading" className={heading} style={{ color: 'var(--accent)' }}>CIRCLE ECOSYSTEM</h2>
           <ul className="mt-3 flex flex-wrap gap-2">
             {ECOSYSTEM.map(l => (
               <li key={l.href}>
                 <a
                   href={l.href} target="_blank" rel="noopener noreferrer"
                   className="inline-flex items-center rounded-xl px-3.5 text-[14px] font-semibold"
-                  style={{ minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--ink)' }}
+                  style={{ minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border)', borderLeft: `5px solid ${l.color}`, boxShadow: 'var(--shadow-raised)', color: 'var(--ink)' }}
                 >
-                  {l.label} <span aria-hidden="true" className="ml-1.5" style={{ color: 'var(--muted)' }}>↗</span>
+                  {l.label} <span aria-hidden="true" className="ml-1.5" style={{ color: l.color }}>↗</span>
                 </a>
               </li>
             ))}
@@ -58,14 +58,14 @@ export function Footer() {
         </section>
 
         <section aria-labelledby="social-heading">
-          <h2 id="social-heading" className={heading} style={{ color: 'var(--subtle)' }}>MY SOCIAL ACCOUNT — CONNECT WITH ME</h2>
+          <h2 id="social-heading" className={heading} style={{ color: 'var(--accent)' }}>MY SOCIAL ACCOUNT — CONNECT WITH ME</h2>
           <ul className="mt-3 flex flex-wrap gap-3">
             {SOCIALS.map(s => (
               <li key={s.label}>
                 <a
                   href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} title={s.label}
                   className="inline-flex items-center justify-center rounded-full"
-                  style={{ width: '48px', height: '48px', background: 'var(--surface-strong)', border: '1px solid var(--border-strong)', color: 'var(--ink)' }}
+                  style={{ width: '48px', height: '48px', background: s.bg, border: '1.5px solid rgba(255,243,184,0.55)', boxShadow: 'var(--shadow-raised)', color: '#FFFFFF' }}
                 >
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" focusable="false">{s.icon}</svg>
                 </a>
@@ -74,7 +74,7 @@ export function Footer() {
           </ul>
         </section>
       </div>
-      <p className="mt-6 text-[12px]" style={{ color: 'var(--subtle)' }}>© NaiKiDukaan · Arc Testnet demo</p>
+      <p className="mt-6 text-[12px]" style={{ color: 'var(--muted)' }}>© NaiKiDukaan · Arc Testnet demo</p>
     </footer>
   )
 }

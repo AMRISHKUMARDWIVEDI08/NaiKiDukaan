@@ -49,7 +49,7 @@ export function ServicesScreen({
           <button
             onClick={onBack}
             className="flex items-center justify-center rounded-xl shrink-0"
-            style={{ width: '44px', height: '44px', background: 'var(--surface)', border: '1px solid var(--border)' }}
+            style={{ width: '44px', height: '44px', background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
             aria-label="Back"
           >
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -89,7 +89,7 @@ export function ServicesScreen({
         {/* Cards / Rate List toggle */}
         <div
           className="grid grid-cols-2 gap-1 p-1 rounded-2xl mb-3"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
           role="tablist"
           aria-label={t('nav.services')}
         >
@@ -105,7 +105,8 @@ export function ServicesScreen({
                 style={{
                   minHeight: '44px',
                   background: active ? 'var(--platinum-gradient)' : 'transparent',
-                  color: active ? '#0B0D10' : 'var(--muted)',
+                  color: active ? '#06130E' : 'var(--muted)',
+                  boxShadow: active ? 'var(--shadow-raised-gold)' : 'none',
                 }}
               >
                 {t(v === 'cards' ? 'sv.cards' : 'sv.rates')}
@@ -115,7 +116,7 @@ export function ServicesScreen({
         </div>
 
         {/* Category filter pills */}
-        <div className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+        <div className="flex gap-2 overflow-x-auto pb-2.5 pt-0.5" style={{ scrollbarWidth: 'none' }}>
           {CATEGORY_TABS.map(id => {
             const active = activeCategory === id
             return (
@@ -125,9 +126,10 @@ export function ServicesScreen({
                 className="shrink-0 px-4 rounded-full text-[13px] font-bold transition-all"
                 style={{
                   background: active ? 'var(--platinum-gradient)' : 'var(--surface)',
-                  color: active ? '#0B0D10' : 'var(--muted)',
-                  border: active ? '1px solid transparent' : '1px solid var(--border)',
-                  minHeight: '40px',
+                  color: active ? '#06130E' : 'var(--ink-2)',
+                  border: active ? '1px solid #F7DC8F' : '1.5px solid var(--border-strong)',
+                  boxShadow: active ? 'var(--shadow-raised-gold)' : 'var(--shadow-raised)',
+                  minHeight: '44px',
                 }}
               >
                 {t(`cat.${id}` as 'cat.all')}
