@@ -9,13 +9,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown } = {}): Promise<T> {
   let res: Response
   try {
     res = await fetch(path, {
       method: init.method ?? 'GET',
-      headers: init.body !== undefined || init.method === 'POST' ? { 'content-type': 'application/json' } : undefined,
-      body: init.method === 'POST' ? JSON.stringify(init.body ?? {}) : undefined,
+      headers: init.method === 'POST' || init.method === 'PUT' ? { 'content-type': 'application/json' } : undefined,
+      body: init.method === 'POST' || init.method === 'PUT' ? JSON.stringify(init.body ?? {}) : undefined,
       credentials: 'same-origin',
     })
   } catch {

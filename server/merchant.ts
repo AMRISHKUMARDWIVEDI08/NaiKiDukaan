@@ -21,10 +21,11 @@ export function requireOwner(wallet: string | null, deps: Deps): string {
 export async function listAll(wallet: string | null, deps: Deps): Promise<Response> {
   requireOwner(wallet, deps)
   const rows = await deps.sql`
-    select * from bookings
-    where not (booking_status = 'cancelled' and payment_status = 'pending')
-      and not (booking_status = 'awaiting_payment' and payment_status = 'pending' and submitted_tx_hash is null)
-    order by slot_start desc limit 300`
+    select b.*, (extract(epoch from p.photo_updated_at) * 1000)::bigint as photo_version
+    from bookings b left join customer_profiles p on p.wallet = b.customer_wallet
+    where not (b.booking_status = 'cancelled' and b.payment_status = 'pending')
+      and not (b.booking_status = 'awaiting_payment' and b.payment_status = 'pending' and b.submitted_tx_hash is null)
+    order by b.slot_start desc limit 300`
   return json({ bookings: rows.map(bookingDto), merchantWallet: deps.config.merchantWallet })
 }
 

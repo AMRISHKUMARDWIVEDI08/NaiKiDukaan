@@ -15,6 +15,7 @@ export function bookingDto(r: Row): BookingDto {
     id: String(r.id),
     customerName: String(r.customer_name),
     customerWallet: String(r.customer_wallet),
+    customerPhotoVersion: r.photo_version === null || r.photo_version === undefined ? null : Number(r.photo_version),
     items,
     totalUsdc: unitsToUsdc(BigInt(r.total_units as string)),
     slotStart: iso(r.slot_start)!,

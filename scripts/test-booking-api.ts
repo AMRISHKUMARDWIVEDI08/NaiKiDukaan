@@ -73,6 +73,9 @@ class Client {
     const text = await res.text()
     return { status: res.status, body: (text ? JSON.parse(text) : {}) as Record<string, any> }
   }
+  async raw(method: string, path: string) {
+    return app(new Request(`${ORIGIN}${path}`, { method, headers: { origin: ORIGIN, ...(this.cookie ? { cookie: this.cookie } : {}) } }))
+  }
   async signIn(account: typeof alice, overrides: { domain?: string; message?: (m: string) => string } = {}) {
     const { body } = await this.call('GET', '/api/auth/nonce')
     let message = buildSignInMessage({ address: account.address, domain: overrides.domain ?? 'shop.example', uri: ORIGIN, nonce: body.nonce })
@@ -229,6 +232,71 @@ ok('late payment after the slot was taken -> Cancelled + Refund pending (money i
 assert.equal((await m.call('POST', `/api/merchant/bookings/${A1}/complete`)).status, 409); ok('a future appointment cannot be marked completed')
 await sql`update bookings set slot_start = now() - interval '1 hour' where id = ${A1}`
 assert.equal((await m.call('POST', `/api/merchant/bookings/${A1}/complete`)).body.booking.bookingStatus, 'completed'); ok('past confirmed appointment can be completed')
+
+
+// ---- 10. customer profiles and photos ---------------------------------------------------------
+// A real 16x16 baseline JPEG (made once, embedded so the test needs no image library).
+const BASE_JPEG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAQABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAgEAABAgUFAAAAAAAAAAAAAAASBhQAARETFiQyQ2Kh/8QAFAEBAAAAAAAAAAAAAAAAAAAABf/EABsRAAAHAQAAAAAAAAAAAAAAAAAUJDFRY4GR/9oADAMBAAIRAxEAPwCXQqRyp9rmjYOK4RF2lTb7BdJHFWOuduT4rYiPadd3kEKrsVfaF25DltiJdZ13eQXSuypjoWjY+W4RD1lTb7BykzXkdcFJCluzxh//2Q==', 'base64')
+/** The same picture with its header claiming a different size (the server checks the header). */
+const makeJpeg = (side: number) => {
+  const out = new Uint8Array(BASE_JPEG)
+  for (let i = 2; i < out.length - 8; i++) {
+    if (out[i] === 0xff && out[i + 1] === 0xc0) { out[i + 5] = side >> 8; out[i + 6] = side & 0xff; out[i + 7] = side >> 8; out[i + 8] = side & 0xff; break }
+  }
+  return out
+}
+const seg = (marker: number, payload: Uint8Array) => Uint8Array.from([0xff, marker, ((payload.length + 2) >> 8) & 0xff, (payload.length + 2) & 0xff, ...payload])
+const text = (t: string) => new TextEncoder().encode(t)
+/** Put an EXIF/GPS-looking APP1, a COM comment and trailing hidden bytes into a real JPEG. */
+const dirty = (jpg: Uint8Array) => {
+  const extra = [...seg(0xe1, text('Exif\0\0GPS-LAT-12.345 SECRET-CAMERA-SERIAL')), ...seg(0xfe, text('hidden comment SECRET-COMMENT'))]
+  return Uint8Array.from([...jpg.slice(0, 2), ...extra, ...jpg.slice(2), ...text('TRAILING-SECRET-PAYLOAD')])
+}
+const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64')
+const put = (c: Client, body: unknown) => c.call('PUT', '/api/profile', body)
+const lurker = privateKeyToAccount(generatePrivateKey()); const l = new Client(); await l.signIn(lurker)
+
+assert.equal((await anon.call('GET', '/api/profile')).status, 401); assert.equal((await anon.raw('GET', '/api/profile/photo')).status, 401); ok('profile and photo need sign-in')
+const p1 = await put(a, { displayName: '  Alice   Kumar ' })
+assert.equal(p1.status, 200); assert.equal(p1.body.profile.displayName, 'Alice Kumar'); assert.equal(p1.body.profile.hasPhoto, false); ok('display name saved (trimmed, spaces collapsed)')
+for (const bad of ['A', 'x'.repeat(61), 'Eve\u0007', '', 'rtl\u202etrick']) assert.equal((await put(a, { displayName: bad })).status, 400)
+ok('invalid names rejected (too short/long, control and bidi characters)')
+const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
+assert.equal((await put(a, { displayName: 'Alice', photo: b64(png) })).status, 400); ok('non-JPEG upload rejected')
+assert.equal((await put(a, { displayName: 'Alice', photo: b64(text('not an image at all')) })).status, 400); ok('random bytes rejected')
+assert.equal((await put(a, { displayName: 'Alice', photo: b64(makeJpeg(600)) })).status, 400); ok('oversized dimensions rejected')
+assert.ok([400, 413].includes((await put(a, { displayName: 'Alice', photo: b64(new Uint8Array(400_000).fill(65)) })).status)); ok('oversized upload rejected')
+
+const clean = makeJpeg(256); const withMeta = dirty(clean)
+const up = await put(a, { displayName: 'Alice Kumar', photo: b64(withMeta) })
+assert.equal(up.status, 200); assert.equal(up.body.profile.hasPhoto, true); assert.ok(typeof up.body.profile.photoVersion === 'number'); ok('valid photo saved')
+const ownRes = await a.raw('GET', '/api/profile/photo'); const stored = new Uint8Array(await ownRes.arrayBuffer())
+assert.equal(ownRes.status, 200); assert.equal(ownRes.headers.get('content-type'), 'image/jpeg'); assert.equal(ownRes.headers.get('x-content-type-options'), 'nosniff')
+assert.equal(stored[0], 0xff); assert.equal(stored[1], 0xd8); assert.equal(stored[stored.length - 2], 0xff); assert.equal(stored[stored.length - 1], 0xd9)
+const storedText = Buffer.from(stored).toString('latin1')
+for (const needle of ['Exif', 'GPS-LAT', 'SECRET-CAMERA', 'SECRET-COMMENT', 'TRAILING-SECRET']) assert.equal(storedText.includes(needle), false, needle)
+assert.ok(Buffer.from(withMeta).toString('latin1').includes('Exif')); ok('stored photo has EXIF, comments and hidden trailing bytes removed')
+
+// privacy between customers
+assert.equal((await b.call('GET', '/api/profile')).body.profile.displayName, null); assert.equal((await b.raw('GET', '/api/profile/photo')).status, 404); ok("another customer cannot read Alice's profile or photo")
+assert.equal((await a.call('GET', `/api/merchant/customers/${bob.address}/photo`)).status, 403); ok('a customer cannot use the owner photo endpoint')
+assert.equal((await anon.call('GET', `/api/merchant/customers/${alice.address}/photo`)).status, 403)
+const ownerPhoto = await m.raw('GET', `/api/merchant/customers/${alice.address}/photo`)
+assert.equal(ownerPhoto.status, 200); assert.equal(ownerPhoto.headers.get('content-type'), 'image/jpeg'); ok('the shop owner can see the photo of a customer who has a booking')
+assert.equal((await put(l, { displayName: 'Lurker', photo: b64(makeJpeg(128)) })).status, 200)
+assert.equal((await m.raw('GET', `/api/merchant/customers/${lurker.address}/photo`)).status, 404); ok('no photo access for a customer who has made no booking (no directory)')
+assert.equal((await m.raw('GET', `/api/merchant/customers/${bob.address}/photo`)).status, 404); ok('no photo = 404, no error details leak')
+const list = (await m.call('GET', '/api/merchant/bookings')).body.bookings
+assert.equal(typeof list.find((x: { customerWallet: string }) => x.customerWallet === alice.address.toLowerCase()).customerPhotoVersion, 'number')
+assert.equal(list.find((x: { customerWallet: string }) => x.customerWallet === bob.address.toLowerCase()).customerPhotoVersion, null)
+assert.equal(list.some((x: { customerWallet: string }) => x.customerWallet === lurker.address.toLowerCase()), false); ok('dashboard lists only customers with bookings, with photo version')
+assert.equal(JSON.stringify((await a.call('GET', '/api/bookings')).body).includes('customerPhotoVersion":1'), false)
+
+// snapshot: renaming the profile does not rewrite old bookings
+assert.equal((await put(a, { displayName: 'Alice Renamed' })).body.profile.displayName, 'Alice Renamed'); assert.equal((await a.call('GET', '/api/profile')).body.profile.hasPhoto, true)
+const old = (await a.call('GET', '/api/bookings')).body.bookings.find((x: { id: string }) => x.id === A1)
+assert.equal(old.customerName, 'Alice'); ok('booking keeps the name it was made with after the profile is edited (photo kept when omitted)')
+assert.equal((await put(a, { displayName: 'Alice Renamed', photo: null })).body.profile.hasPhoto, false); assert.equal((await a.raw('GET', '/api/profile/photo')).status, 404); ok('photo can be removed')
 
 console.log(`\n${passed} checks passed`)
 await sql.end()

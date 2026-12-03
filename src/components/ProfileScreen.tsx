@@ -7,6 +7,7 @@ import { useLang } from '@/lib/langContext'
 import { useAccount, useChainId } from 'wagmi'
 import { AppKitButton, useDisconnect } from '@reown/appkit/react'
 import { BalanceCard } from './BalanceCard'
+import { ProfileCard } from './ProfileCard'
 import { toast } from 'sonner'
 import { useSession } from '@/lib/session'
 
@@ -30,6 +31,9 @@ export function ProfileScreen({ onTabChange }: Props) {
 
   return (
     <div className="flex flex-col app-container app-narrow px-4 pt-6 pb-28 gap-5">
+
+      {/* Customer profile: photo, display name, edit */}
+      <ProfileCard />
 
       {/* Heading */}
       <div className="flex items-center gap-3 mb-1">

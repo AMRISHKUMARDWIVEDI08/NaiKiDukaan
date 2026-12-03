@@ -8,6 +8,8 @@ import { SESSION_COOKIE, readSession } from './session.js'
 import { issueNonce, signOut, verifySignIn } from './auth.js'
 import * as customer from './bookings.js'
 import * as merchant from './merchant.js'
+import * as profile from './profile.js'
+import { requireOwner } from './merchant.js'
 
 interface Ctx {
   req: Request
@@ -37,6 +39,17 @@ const routes: Route[] = [
     method: 'GET',
     re: /^\/api\/me$/,
     run: c => (c.wallet ? json({ address: c.wallet, isMerchant: c.deps.config.owners.includes(c.wallet) }) : json({ address: null, isMerchant: false })),
+  },
+  { method: 'GET', re: /^\/api\/profile$/, run: c => profile.getProfile(need(c), c.deps) },
+  { method: 'PUT', re: /^\/api\/profile$/, run: c => profile.putProfile(c.req, need(c), c.deps) },
+  { method: 'GET', re: /^\/api\/profile\/photo$/, run: c => profile.ownPhoto(need(c), c.deps) },
+  {
+    method: 'GET',
+    re: /^\/api\/merchant\/customers\/(0x[0-9a-fA-F]{40})\/photo$/,
+    run: c => {
+      requireOwner(c.wallet, c.deps)
+      return profile.customerPhotoForOwner(c.m[1], c.deps)
+    },
   },
   { method: 'GET', re: /^\/api\/slots$/, run: c => customer.listSlots(c.url, c.deps) },
   { method: 'GET', re: /^\/api\/bookings$/, run: c => customer.listMine(need(c), c.deps) },

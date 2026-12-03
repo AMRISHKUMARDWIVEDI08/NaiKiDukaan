@@ -18,15 +18,15 @@ Bookings, sign-in sessions, slots, payment verification, the merchant dashboard 
 
 1. Create a Supabase project.
 2. Copy the pooled connection string (Project settings > Database > Connection string, "Transaction pooler"). This is `DATABASE_URL`. It carries full database access: never commit it, never put it in a `VITE_` variable.
-3. Apply the schema from `supabase/migrations/` once:
+3. Apply the schema from `supabase/migrations/` (bookings, then customer profiles). Each file is applied once and skipped if already applied, so it is safe to run again after an update:
 
    ```bash
    DATABASE_URL="<your connection string>" bun run db:migrate
    ```
 
-   Or paste `supabase/migrations/20261203000000_booking_system.sql` into the Supabase SQL editor and run it once.
+   Or paste each file in `supabase/migrations/` into the Supabase SQL editor, in file-name order, and run it once.
 
-The schema enables row level security on every table with no policies, and revokes access from the Supabase `anon` and `authenticated` roles, so the tables cannot be read through Supabase's public API or a public key. Only the server, using `DATABASE_URL`, reads and writes them, and the server decides who may see which booking. A unique index allows only one live booking per slot, which is what stops two people booking the same slot at the same moment.
+The schema (bookings, notifications, sign-in codes and customer profiles) enables row level security on every table with no policies, and revokes access from the Supabase `anon` and `authenticated` roles, so the tables cannot be read through Supabase's public API or a public key. Only the server, using `DATABASE_URL`, reads and writes them, and the server decides who may see which booking. A unique index allows only one live booking per slot, which is what stops two people booking the same slot at the same moment.
 
 ### 2. Set the server environment variables in the Vercel project
 
@@ -43,6 +43,14 @@ Without `DATABASE_URL` and `SESSION_SECRET`, every `/api` request returns an err
 ### 3. Shop hours
 
 Hours are defaults in `src/shared/schedule.ts` (10:00 to 20:00 India time, 30-minute slots, one booking per slot, 15-minute payment hold, up to 30 days ahead). They are not from the original repository. Confirm or change them there and redeploy.
+
+### Customer profiles and photos
+
+- A profile is a display name plus an optional photo, stored in the `customer_profiles` table for the signed-in wallet. The photo is stored as a small JPEG (at most 256 x 256 and 256 KB) in the database, so no separate file storage is needed.
+- Photos are re-encoded in the browser, and the server accepts only a real JPEG and rewrites it without EXIF, GPS, comments, thumbnails or trailing data. Uploads over about 150 KB after resizing are rejected.
+- Profiles are private. `GET /api/profile` and the photo route return only the signed-in wallet's own data. The shop owner can fetch a customer's photo only for a customer who has a booking on the dashboard. There is no endpoint that lists customers.
+- Names and photos are customer-provided and are not identity-verified. The wallet is the verified part: it signs in with a signature and, for a paid booking, it is the sender of the verified USDC payment.
+- No new environment variables are needed.
 
 ### How verification works
 

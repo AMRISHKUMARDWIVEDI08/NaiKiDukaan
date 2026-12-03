@@ -18,6 +18,7 @@ import type { BookingFormData } from '@/types'
 import { ApiError } from '@/lib/api'
 import { createBooking, useSlots, type CreatedBooking } from '@/lib/bookings'
 import { useSession } from '@/lib/session'
+import { useProfile } from '@/lib/profile'
 import { SCHEDULE, addIstDays, istToday } from '@/shared/schedule'
 
 interface Props {
@@ -31,7 +32,8 @@ interface Props {
 
 export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout }: Props) {
   const { t, svcName } = useLang()
-  const [customerName, setCustomerName]       = useState('')
+  // The name starts from the saved profile; typing here only changes this booking.
+  const [typedName, setTypedName]             = useState<string | null>(null)
   const [appointmentDate, setAppointmentDate] = useState('')
   const [appointmentTime, setAppointmentTime] = useState('')
   const [slotStart, setSlotStart]             = useState('')
@@ -39,6 +41,10 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
   const [busy, setBusy]                       = useState(false)
   const { open: openWallet } = useAppKit()
   const session = useSession()
+  const profile = useProfile(session.signedIn)
+  const profileName = profile.data?.displayName ?? ''
+  const customerName = typedName ?? profileName
+  const setCustomerName = (v: string) => setTypedName(v)
   const slots = useSlots(appointmentDate)
 
   const nameValid = customerName.trim().length >= 2
@@ -273,6 +279,9 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
                   minHeight: '44px',
                 }}
               />
+              {profileName && customerName.trim() === profileName && (
+                <p className="text-[12px] mt-1" style={{ color: 'var(--subtle)' }}>{t('profile.fromProfile')}</p>
+              )}
               {formTouched && !nameValid && (
                 <p className="text-[13px] mt-1" style={{ color: 'var(--danger)' }}>Please enter your name (min. 2 characters)</p>
               )}

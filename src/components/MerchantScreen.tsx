@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Copy, Loader2 } from 'lucide-react'
 import { ApiError } from '@/lib/api'
 import {
   BOOKING_STATUS_LABEL,
@@ -17,8 +17,10 @@ import {
   useMerchantBookings,
   type BookingDto,
 } from '@/lib/bookings'
+import { customerPhotoSrc } from '@/lib/profile'
 import { useSession } from '@/lib/session'
 import { formatIst } from '@/shared/schedule'
+import { Avatar } from './Avatar'
 import { MerchantRefund } from './MerchantRefund'
 
 const EXPLORER_TX = 'https://explorer.testnet.arc.io/tx/'
@@ -33,10 +35,65 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
   )
 }
 
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    ta.remove()
+    if (!ok) throw new Error('copy failed')
+  }
+}
+
+/** Customer identity block: photo or initials, the name they gave, and their verified wallet. */
+function CustomerBlock({ b }: { b: BookingDto }) {
+  const verified = b.paymentStatus !== 'pending' && b.paymentStatus !== 'failed' && Boolean(b.payerWallet)
+  const wallet = b.payerWallet ?? b.customerWallet
+  const photo = b.customerPhotoVersion !== null ? customerPhotoSrc(b.customerWallet, b.customerPhotoVersion) : null
+  return (
+    <div className="rounded-xl p-3 flex flex-col gap-2" style={{ background: 'rgba(6,19,14,0.5)', border: '1px solid var(--border)' }}>
+      <div className="flex items-center gap-3">
+        <Avatar name={b.customerName} src={photo} size={56} />
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--muted)' }}>Customer</p>
+          <p className="display text-[17px] font-bold break-words" style={{ color: 'var(--ink)' }}>{b.customerName}</p>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--muted)' }}>{verified ? 'Payer wallet (verified)' : 'Wallet (signed in)'}</p>
+          <p className="mono text-[14px] font-semibold" style={{ color: 'var(--ink)' }} title={wallet}>{short(wallet)}</p>
+        </div>
+        <button
+          onClick={() => void copyText(wallet).then(() => toast.success('Wallet address copied'), () => toast.error('Could not copy. Select the address below.'))}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold"
+          style={{ minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--ink)' }}
+          aria-label="Copy full wallet address"
+        >
+          <Copy className="size-4" /> Copy
+        </button>
+      </div>
+      <p className="mono text-[11px] break-all select-all" style={{ color: 'var(--subtle)' }}>{wallet}</p>
+      <p className="text-[12px] leading-relaxed" style={{ color: 'var(--subtle)' }}>
+        The name and photo are provided by the customer and are not identity-verified.{' '}
+        {verified ? 'The wallet is verified as the sender of the payment on Arc Testnet.' : 'The payment is not verified yet.'}
+      </p>
+    </div>
+  )
+}
+
 function Details({ b }: { b: BookingDto }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Row k="Customer"><span className="font-semibold">{b.customerName}</span></Row>
+      <CustomerBlock b={b} />
       <Row k="Appointment (IST)"><span className="font-semibold tabular-nums">{formatIst(b.slotStart)}</span></Row>
       <Row k="Services">
         {b.items.map(i => <span key={i.serviceId} className="block">{i.name} × {i.qty}</span>)}
@@ -44,12 +101,6 @@ function Details({ b }: { b: BookingDto }) {
       <Row k="Amount"><span className="font-bold tabular-nums" style={{ color: 'var(--accent)' }}>{b.totalUsdc} USDC</span></Row>
       <Row k="Booking">{BOOKING_STATUS_LABEL[b.bookingStatus]}</Row>
       <Row k="Payment">{PAYMENT_STATUS_LABEL[b.paymentStatus]}</Row>
-      {b.payerWallet && (
-        <div className="text-[13px]">
-          <span style={{ color: 'var(--muted)' }}>Payer wallet</span>
-          <p className="mono break-all" style={{ color: 'var(--ink)' }}>{b.payerWallet}</p>
-        </div>
-      )}
       {b.paymentTxHash && (
         <div className="text-[13px]">
           <span style={{ color: 'var(--muted)' }}>Verified transaction hash</span>

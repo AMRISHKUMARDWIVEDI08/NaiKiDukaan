@@ -93,7 +93,21 @@ export function formatPaidAt(iso: string): string {
   return `${g('day')} ${g('month')} ${g('year')}, ${g('hour')}:${g('minute')}:${g('second')} IST`
 }
 
-export const receiptFileName = (r: ReceiptData, ext: 'pdf' | 'jpg') => `NaiKiDukaan-Receipt-${r.reference}.${ext}`
+/** Letters and digits only, words joined by hyphens, at most 30 characters. Safe on every OS and browser. */
+export function safeFilePart(text: string, fallback: string, max = 30): string {
+  const ascii = text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, max)
+    .replace(/-+$/g, '')
+  return ascii || fallback
+}
+
+/** NaiKiDukaan-Receipt-<Customer-Name>-<BookingReference>.pdf (or .jpg). */
+export const receiptFileName = (r: ReceiptData, ext: 'pdf' | 'jpg') =>
+  `NaiKiDukaan-Receipt-${safeFilePart(r.customerName, 'Customer')}-${safeFilePart(r.reference, 'Booking', 40)}.${ext}`
 
 /** Save a Blob as a file. Works in mobile Chrome, Brave and Safari 13+ (anchor download). */
 export function saveBlob(blob: Blob, filename: string): void {

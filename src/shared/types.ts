@@ -32,6 +32,8 @@ export interface BookingDto {
   id: string
   customerName: string
   customerWallet: string
+  /** merchant view only: when the customer's current photo was set (null = no photo) */
+  customerPhotoVersion: number | null
   items: BookingItemDto[]
   totalUsdc: string
   /** appointment start (ISO instant). Show it in Asia/Kolkata. */

@@ -214,8 +214,8 @@ function paint(ctx: CanvasRenderingContext2D, r: ReceiptData, draw: boolean, lin
 
   label('Booking reference')
   value(r.reference, `700 26px ${MONO}`)
-  label('Customer')
-  value(r.customerName, `600 27px ${SANS}`)
+  label('Billed to')
+  value(r.customerName, `700 34px ${SANS}`, C.ink, 44)
 
   label('Booked services')
   ctx.font = `500 24px ${SANS}`
@@ -313,7 +313,7 @@ function paint(ctx: CanvasRenderingContext2D, r: ReceiptData, draw: boolean, lin
   y += boxH + 34
 
   ctx.font = `400 17px ${SANS}`
-  for (const l of wrapWords(ctx, 'Testnet payment. Test USDC has no real value. Keep this receipt for your records.', CW)) {
+  for (const l of wrapWords(ctx, 'This is a payment receipt, not a tax invoice. Testnet payment: test USDC has no real value. Keep it for your records.', CW)) {
     y += 24
     text(l, M, y, `400 17px ${SANS}`, C.muted)
   }
