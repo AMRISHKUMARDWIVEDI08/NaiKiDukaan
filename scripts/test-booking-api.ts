@@ -363,5 +363,53 @@ assert.equal((await fb(anon, report, 51)).status, 200); ok('another sender is no
 const attempt = await sql`select * from feedback_attempts limit 1`
 assert.deepEqual(Object.keys(attempt[0]).sort(), ['created_at', 'id', 'sender_hash']); assert.equal(String(attempt[0].sender_hash).includes('203'), false); ok('only a keyed hash and a timestamp are kept for rate limiting')
 
+
+// ---- 12. diagnostics: health, missing settings, missing migrations, unreachable database ------
+const health = await anon.call('GET', '/api/health')
+assert.equal(health.status, 200); assert.equal(health.body.ok, true); assert.equal(health.body.migrationsApplied, true); assert.equal(health.body.feedbackEmail, true)
+assert.deepEqual(Object.values(health.body.tables), [true, true, true, true, true]); ok('health reports database, all tables and email setup')
+assert.equal(JSON.stringify(health.body).includes(dbUrl), false); assert.equal(JSON.stringify(health.body).includes('feedback-test.invalid'), false); ok('health never reveals secrets or addresses')
+
+await sql.unsafe('drop database if exists nkd_empty_test'); await sql.unsafe('create database nkd_empty_test')
+const emptyUrl = dbUrl.replace(/\/[^/]+$/, '/nkd_empty_test')
+const emptySql = createSql(emptyUrl)
+const emptyApp = createApp({ ...deps, sql: emptySql, config: { ...config, databaseUrl: emptyUrl } })
+const call = (a: typeof app, path: string) => a(new Request(`${ORIGIN}${path}`, { headers: { origin: ORIGIN } }))
+const noTables = await call(emptyApp, `/api/slots?date=${day}`)
+const noTablesBody = (await noTables.json()) as { code?: string; error?: string }
+assert.equal(noTables.status, 503); assert.equal(noTablesBody.code, 'migrations_missing'); assert.match(noTablesBody.error ?? '', /migrations/); ok('database without migrations -> 503 migrations_missing (not a vague 500/404)')
+const emptyHealth = (await (await call(emptyApp, '/api/health')).json()) as { ok: boolean; migrationsApplied: boolean; database: boolean }
+assert.equal(emptyHealth.ok, false); assert.equal(emptyHealth.database, true); assert.equal(emptyHealth.migrationsApplied, false); ok('health flags missing migrations')
+await emptySql.end(); await sql.unsafe('drop database nkd_empty_test')
+
+const deadUrl = 'postgres://postgres:wrong@127.0.0.1:59999/none'
+const deadSql = createSql(deadUrl)
+const deadApp = createApp({ ...deps, sql: deadSql, config: { ...config, databaseUrl: deadUrl } })
+const dead = await call(deadApp, `/api/slots?date=${day}`)
+const deadBody = (await dead.json()) as { code?: string }
+assert.equal(dead.status, 503); assert.equal(deadBody.code, 'database_unreachable'); ok('unreachable database -> 503 database_unreachable')
+const deadHealth = (await (await call(deadApp, '/api/health')).json()) as { database: boolean; ok: boolean }
+assert.equal(deadHealth.database, false); assert.equal(deadHealth.ok, false)
+await deadSql.end({ timeout: 1 })
+
+// The serverless entry point with NO settings at all (what a fresh Vercel project looks like)
+const { default: handler } = await import('../server/node.js')
+const saved = { d: process.env.DATABASE_URL, s: process.env.SESSION_SECRET }
+delete process.env.DATABASE_URL; delete process.env.SESSION_SECRET
+const run = async (url: string) => {
+  const out: { status: number; body: string } = { status: 0, body: '' }
+  const res = { statusCode: 0, setHeader() {}, end(b?: string) { out.status = this.statusCode; out.body = b ?? '' } }
+  await handler({ url, method: 'GET', headers: { host: 'x.test' } } as never, res as never)
+  return { status: out.status, body: JSON.parse(out.body) as Record<string, unknown> }
+}
+const unconf = await run('/api/me')
+assert.equal(unconf.status, 503); assert.equal(unconf.body.code, 'not_configured'); assert.deepEqual(unconf.body.missing, ['DATABASE_URL', 'SESSION_SECRET'])
+assert.match(String(unconf.body.error), /not set up/); ok('no settings -> 503 not_configured naming the missing variables (not a vague message)')
+const unconfHealth = await run('/api/health')
+assert.equal(unconfHealth.status, 200); assert.equal(unconfHealth.body.configured, false); assert.deepEqual(unconfHealth.body.missing, ['DATABASE_URL', 'SESSION_SECRET']); ok('health works even before any setting exists')
+process.env.SESSION_SECRET = 'short'
+assert.deepEqual((await run('/api/me')).body.missing, ['DATABASE_URL', 'SESSION_SECRET (must be at least 24 characters)']); ok('a too-short session secret is reported')
+if (saved.d) process.env.DATABASE_URL = saved.d; if (saved.s) process.env.SESSION_SECRET = saved.s; else delete process.env.SESSION_SECRET
+
 console.log(`\n${passed} checks passed`)
 await sql.end()

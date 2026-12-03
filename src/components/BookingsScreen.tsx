@@ -59,7 +59,7 @@ function statusNote(b: BookingDto): string | null {
   if (b.bookingStatus === 'awaiting_payment') return 'Your slot is held while you pay. If payment is not verified in time the slot is released.'
   if (b.bookingStatus === 'awaiting_confirmation') return 'Payment is verified. The shop has not confirmed your appointment yet.'
   if (b.paymentStatus === 'refund_pending') return 'The shop owes you a refund of this payment. It stays Refund pending until the refund is verified on Arc Testnet.'
-  if (b.paymentStatus === 'refunded') return 'Refund sent and verified on Arc Testnet.'
+  if (b.paymentStatus === 'refunded') return 'Refund sent and verified on Arc Testnet (test USDC, no real monetary value).'
   if (b.bookingStatus === 'confirmed') return 'The shop confirmed your appointment.'
   return null
 }
@@ -212,17 +212,21 @@ export function BookingsScreen() {
         </div>
       ) : !session.signedIn ? (
         <div className="rounded-2xl px-4 py-8 flex flex-col items-center gap-3 text-center" style={card}>
-          <p className="text-[15px]" style={{ color: 'var(--ink)' }}>Sign in to see your bookings</p>
-          <p className="text-[13px] max-w-[34ch]" style={{ color: 'var(--muted)' }}>
-            You sign one free message in your wallet. It sends no funds and never shares a private key or seed phrase.
-          </p>
+          <p className="text-[15px]" style={{ color: 'var(--ink)' }}>{t('profile.stWallet')}: {t('profile.stConnected')} · {t('profile.stAccount')}: {t('profile.stNotSignedIn')}</p>
+          <p className="text-[13px] max-w-[40ch] leading-relaxed" style={{ color: 'var(--muted)' }}>{t('profile.signInWhy')}</p>
+          {session.serviceError && (
+            <div role="alert" className="rounded-xl px-3 py-2 text-left max-w-[40ch]" style={{ background: 'rgba(224,107,107,0.1)', border: '1px solid rgba(224,107,107,0.35)' }}>
+              <p className="text-[13px] font-bold" style={{ color: 'var(--danger)' }}>{t('profile.serviceDown')}</p>
+              <p className="text-[12px]" style={{ color: 'var(--ink-2)' }}>{session.serviceError}</p>
+            </div>
+          )}
           <button
             onClick={() => void signIn()}
             disabled={session.signingIn || session.loading}
             className="rounded-2xl px-6 text-[15px] font-bold flex items-center gap-2 disabled:opacity-60"
             style={{ minHeight: '48px', background: 'var(--platinum-gradient)', color: '#06130E', boxShadow: 'var(--shadow-raised-gold)' }}
           >
-            {session.signingIn && <Loader2 className="size-4 animate-spin" />} Sign in with wallet
+            {session.signingIn && <Loader2 className="size-4 animate-spin" />} {t('profile.signInWallet')}
           </button>
         </div>
       ) : (
@@ -249,7 +253,8 @@ export function BookingsScreen() {
             <p className="text-[14px] flex items-center gap-2" style={{ color: 'var(--muted)' }}><Loader2 className="size-4 animate-spin" /> Loading your bookings…</p>
           ) : bookings.isError ? (
             <div className="rounded-2xl px-4 py-6 text-center" style={card}>
-              <p className="text-[14px]" style={{ color: 'var(--danger)' }}>Could not load your bookings. The booking service may be offline.</p>
+              <p className="text-[14px] font-bold" style={{ color: 'var(--danger)' }}>Could not load your bookings.</p>
+              <p className="text-[13px] mt-1" style={{ color: 'var(--ink-2)' }}>{(bookings.error).message}</p>
             </div>
           ) : (bookings.data ?? []).length === 0 ? (
             <div className="rounded-2xl px-4 py-8 text-center" style={card}>

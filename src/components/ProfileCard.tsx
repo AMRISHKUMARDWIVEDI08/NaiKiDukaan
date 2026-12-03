@@ -20,6 +20,17 @@ const card = { background: 'var(--surface)', border: '1px solid var(--border)', 
 
 type PhotoDraft = { kind: 'keep' } | { kind: 'remove' } | { kind: 'new'; blob: Blob; url: string }
 
+function StatusPill({ label, value, ok }: { label: string; value: string; ok: boolean }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold"
+      style={{ minHeight: '28px', color: ok ? '#5aad7a' : 'var(--accent)', background: ok ? 'rgba(90,173,122,0.12)' : 'rgba(230,193,104,0.1)', border: `1px solid ${ok ? 'rgba(90,173,122,0.4)' : 'var(--border-strong)'}` }}
+    >
+      <span style={{ color: 'var(--muted)' }}>{label}:</span> {value}
+    </span>
+  )
+}
+
 export function ProfileCard() {
   const { t } = useLang()
   const session = useSession()
@@ -100,21 +111,11 @@ export function ProfileCard() {
             <p className="display text-lg font-bold truncate" style={{ color: savedName ? 'var(--ink)' : 'var(--subtle)', letterSpacing: '-0.02em' }}>
               {session.signedIn ? (profile.isLoading ? '…' : savedName || t('profile.noName')) : t('profile.noName')}
             </p>
-            {!session.isConnected ? (
-              <p className="text-[13px] mt-0.5" style={{ color: 'var(--muted)' }}>{t('profile.connect')}</p>
-            ) : !session.signedIn ? (
-              <button
-                onClick={() => void session.signIn().catch(e => toast.error(/rejected|denied/i.test(String((e as Error)?.message)) ? 'Sign-in was cancelled in your wallet.' : ((e as Error)?.message ?? 'Sign-in failed.')))}
-                disabled={session.signingIn}
-                className="mt-1 rounded-xl px-4 text-[14px] font-bold disabled:opacity-60"
-                style={{ minHeight: '44px', background: 'var(--platinum-gradient)', color: '#06130E' }}
-              >
-                {session.signingIn ? '…' : t('profile.signIn')}
-              </button>
-            ) : (
+            {session.signedIn && !profile.isError && (
               <button
                 onClick={openEditor}
-                className="mt-1 inline-flex items-center gap-2 rounded-xl px-4 text-[14px] font-bold"
+                disabled={profile.isLoading}
+                className="mt-1 inline-flex items-center gap-2 rounded-xl px-4 text-[14px] font-bold disabled:opacity-60"
                 style={{ minHeight: '44px', background: 'var(--platinum-gradient)', color: '#06130E', boxShadow: 'var(--shadow-raised-gold)' }}
               >
                 <Pencil className="size-4" /> {t('profile.edit')}
@@ -122,6 +123,40 @@ export function ProfileCard() {
             )}
           </div>
         </div>
+
+        {/* Two separate steps: the wallet is connected, then the booking account is signed in */}
+        <div className="mt-3 flex flex-wrap gap-2" role="status" aria-live="polite">
+          <StatusPill label={t('profile.stWallet')} value={session.isConnected ? t('profile.stConnected') : t('profile.stNotConnected')} ok={session.isConnected} />
+          <StatusPill label={t('profile.stAccount')} value={session.signedIn ? t('profile.stSignedIn') : t('profile.stNotSignedIn')} ok={session.signedIn} />
+        </div>
+
+        {!session.isConnected ? (
+          <p className="text-[13px] mt-3" style={{ color: 'var(--muted)' }}>{t('profile.connect')}</p>
+        ) : session.serviceError ? (
+          <div role="alert" className="mt-3 rounded-xl px-3 py-3" style={{ background: 'rgba(224,107,107,0.1)', border: '1px solid rgba(224,107,107,0.35)' }}>
+            <p className="text-[14px] font-bold" style={{ color: 'var(--danger)' }}>{t('profile.serviceDown')}</p>
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--ink-2)' }}>{session.serviceError}</p>
+          </div>
+        ) : !session.signedIn ? (
+          <div className="mt-3 rounded-xl px-3 py-3 flex flex-col gap-2" style={{ background: 'rgba(230,193,104,0.08)', border: '1px solid var(--border-strong)' }}>
+            <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-2)' }}>{t('profile.signInWhy')}</p>
+            <button
+              onClick={() => void session.signIn().catch(e => toast.error(/rejected|denied/i.test(String((e as Error)?.message)) ? 'Sign-in was cancelled in your wallet.' : ((e as Error)?.message ?? 'Sign-in failed.')))}
+              disabled={session.signingIn || session.loading}
+              className="rounded-xl px-4 text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+              style={{ minHeight: '48px', background: 'var(--platinum-gradient)', color: '#06130E', boxShadow: 'var(--shadow-raised-gold)' }}
+            >
+              {session.signingIn && <Loader2 className="size-4 animate-spin" />} {t('profile.signInWallet')}
+            </button>
+          </div>
+        ) : profile.isError ? (
+          <div role="alert" className="mt-3 rounded-xl px-3 py-3" style={{ background: 'rgba(224,107,107,0.1)', border: '1px solid rgba(224,107,107,0.35)' }}>
+            <p className="text-[14px] font-bold" style={{ color: 'var(--danger)' }}>{t('profile.loadFailed')}</p>
+            <p className="text-[13px] mt-0.5" style={{ color: 'var(--ink-2)' }}>{(profile.error).message}</p>
+            <button onClick={() => void profile.refetch()} className="mt-2 rounded-xl px-3 text-[13px] font-semibold" style={{ minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--ink)' }}>Retry</button>
+          </div>
+        ) : null}
+
         <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed" style={{ color: 'var(--subtle)' }}>
           <Lock className="size-3.5 shrink-0 mt-0.5" aria-hidden="true" /> {t('profile.private')}
         </p>

@@ -4,6 +4,7 @@ export class HttpError extends Error {
     public status: number,
     message: string,
     public extra?: Record<string, unknown>,
+    public code?: string,
   ) {
     super(message)
   }

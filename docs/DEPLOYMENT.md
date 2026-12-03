@@ -52,6 +52,28 @@ Hours are defaults in `src/shared/schedule.ts` (10:00 to 20:00 India time, 30-mi
 - Names and photos are customer-provided and are not identity-verified. The wallet is the verified part: it signs in with a signature and, for a paid booking, it is the sender of the verified USDC payment.
 - No new environment variables are needed.
 
+### Check the setup: `/api/health`
+
+Open `https://<your-site>/api/health` in a browser. It shows what is and is not set up, with setting **names** and yes/no answers only (never values):
+
+| What you see | Meaning | Fix |
+| --- | --- | --- |
+| `"configured": false` with `"missing": [...]` | Those server settings are not set in Vercel. Booking, profile and sign-in return HTTP 503 `not_configured`. | Add the listed variables (Vercel > Project > Settings > Environment Variables > Production), then **redeploy**. Changing a variable does not affect an existing deployment. |
+| `"database": false` | `DATABASE_URL` is set but the database cannot be reached or the password is wrong. Requests return 503 `database_unreachable`. | Re-copy the connection string from Supabase (Project Settings > Database > Connection string > Transaction pooler) and make sure the password is filled in. |
+| `"migrationsApplied": false` or a table shows `false` | The database is reachable but the schema is missing or incomplete. Requests return 503 `migrations_missing`. | Run the migrations (below). |
+| `"ok": true` | Database and all tables are in place. | Nothing. `"feedbackEmail": false` only means the report email is not set up yet. |
+
+In the app, the same problems show as a clear red notice in Profile, Bookings and the booking form (for example "The booking service is not set up on this site yet") instead of a vague error. A bare "HTTP 404" now appears only if the `api/` function itself is missing from the deployment.
+
+### Exact steps for a new production setup
+
+1. **Supabase:** create a project. Project Settings > Database > Connection string > **Transaction pooler**: copy the string and put your database password in it. This is `DATABASE_URL`.
+2. **Create the tables** (pick one):
+   - Supabase dashboard > SQL Editor: paste and run each file in `supabase/migrations/`, one at a time, in file-name order: `20261203000000_booking_system.sql`, then `20261203120000_customer_profiles.sql`, then `20261203180000_feedback_rate_limit.sql`. Run each only once.
+   - Or on your computer: `DATABASE_URL="<the string>" bun run db:migrate` (it skips files already applied).
+3. **Vercel** > Project > Settings > Environment Variables > Production: add `DATABASE_URL`, `SESSION_SECRET` (32+ random characters, for example `openssl rand -base64 32`) and `MERCHANT_OWNER_ADDRESSES` (the shop wallet address that may open the dashboard). Add the three feedback email variables when you set up email.
+4. **Redeploy** the Production deployment (Deployments > the latest > Redeploy), then open `/api/health` and confirm `"ok": true`.
+
 ### Help & Feedback email
 
 Reports from the Help & Feedback form are emailed by the server through [Resend](https://resend.com) (`POST /api/feedback`). Nothing is sent until you set this up:

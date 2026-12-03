@@ -18,6 +18,7 @@ import {
   type BookingDto,
 } from '@/lib/bookings'
 import { customerPhotoSrc } from '@/lib/profile'
+import { NAME_FALLBACK } from '@/lib/receipt'
 import { useSession } from '@/lib/session'
 import { formatIst } from '@/shared/schedule'
 import { Avatar } from './Avatar'
@@ -61,10 +62,11 @@ function CustomerBlock({ b }: { b: BookingDto }) {
   return (
     <div className="rounded-xl p-3 flex flex-col gap-2" style={{ background: 'rgba(6,19,14,0.5)', border: '1px solid var(--border)' }}>
       <div className="flex items-center gap-3">
-        <Avatar name={b.customerName} src={photo} size={56} />
+        <Avatar name={b.customerName.trim() || null} src={photo} size={56} />
         <div className="min-w-0">
           <p className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--muted)' }}>Customer</p>
-          <p className="display text-[17px] font-bold break-words" style={{ color: 'var(--ink)' }}>{b.customerName}</p>
+          <p className="display text-[17px] font-bold break-words" style={{ color: 'var(--ink)' }}>{b.customerName.trim() || NAME_FALLBACK}</p>
+          <p className="text-[11px]" style={{ color: 'var(--subtle)' }}>Name given for this booking</p>
         </div>
       </div>
       <div className="flex items-center justify-between gap-2">

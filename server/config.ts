@@ -22,6 +22,13 @@ function address(raw: string | undefined): string | null {
   return v && ADDRESS_RE.test(v) ? v.toLowerCase() : null
 }
 
+/** Thrown when required server settings are missing. Carries the variable NAMES only, never values. */
+export class ConfigError extends Error {
+  constructor(public missing: string[]) {
+    super(`Missing server settings: ${missing.join(', ')}`)
+  }
+}
+
 export interface ServerConfig {
   databaseUrl: string
   sessionSecret: string
@@ -41,8 +48,11 @@ export interface ServerConfig {
 export function loadConfig(env: Record<string, string | undefined> = process.env): ServerConfig {
   const databaseUrl = env.DATABASE_URL?.trim()
   const sessionSecret = env.SESSION_SECRET?.trim()
-  if (!databaseUrl) throw new Error('DATABASE_URL is not set')
-  if (!sessionSecret || sessionSecret.length < 24) throw new Error('SESSION_SECRET must be set (at least 24 characters)')
+  const missing: string[] = []
+  if (!databaseUrl) missing.push('DATABASE_URL')
+  if (!sessionSecret) missing.push('SESSION_SECRET')
+  else if (sessionSecret.length < 24) missing.push('SESSION_SECRET (must be at least 24 characters)')
+  if (missing.length || !databaseUrl || !sessionSecret) throw new ConfigError(missing)
 
   const merchantWallet =
     address(env.MERCHANT_WALLET_ADDRESS) ?? address(env.VITE_BARBER_WALLET_ADDRESS) ?? DEFAULT_MERCHANT_ADDRESS.toLowerCase()

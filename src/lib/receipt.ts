@@ -42,6 +42,7 @@ export interface ReceiptData {
   bookingStatus: ReceiptBookingStatus
 }
 
+export const NAME_FALLBACK = 'Name not provided'
 const HASH_RE = /^0x[0-9a-fA-F]{64}$/
 const ADDR_RE = /^0x[0-9a-fA-F]{40}$/
 
@@ -52,11 +53,12 @@ export function receiptFromBooking(b: BookingDto): ReceiptData | null {
   const { paymentTxHash, payerWallet, paidAt } = b
   if (!paymentTxHash || !payerWallet || !paidAt) return null
   if (!HASH_RE.test(paymentTxHash) || !ADDR_RE.test(payerWallet) || Number.isNaN(Date.parse(paidAt))) return null
-  if (!b.customerName.trim() || b.items.length === 0) return null
+  if (b.items.length === 0) return null
   const ist = instantToIst(new Date(b.slotStart))
   return {
     reference: b.id,
-    customerName: b.customerName.trim(),
+    // the name the customer gave when booking (a snapshot); never blank on a receipt
+    customerName: b.customerName.trim() || NAME_FALLBACK,
     items: b.items.map(i => ({ name: i.name, qty: i.qty, lineUsdc: i.lineUsdc })),
     appointmentDate: ist.date,
     appointmentTime: ist.time,

@@ -36,6 +36,7 @@ Live site: <https://naikidukaan.vercel.app/>
 
 - **14 services** in three groups (core, desi and combos), each with its own artwork, price in USDC and description.
 - **Private customer accounts:** the customer signs in with their wallet (one free message signature, no funds, no private key). Bookings are stored on the server and linked to that wallet, so they show on any device and never show another customer's records.
+- **Two-step account:** connecting a wallet and signing in are separate steps. The Profile card shows "Wallet: Connected" and "Booking account: Signed in / Not signed in", and explains that signing in is one free message that moves no funds and shares no private key. Errors from the booking service are shown as they are (for example "not set up yet") instead of a vague failure.
 - **Customer profile:** at the top of the Profile tab, a round photo (or initials), the display name and an **Edit profile** button. The customer can set a name and an optional JPG, PNG or WebP photo. The photo is cropped to a square, shrunk to 256 x 256 and re-encoded in the browser, and cleaned again on the server, so camera and location metadata are removed. The profile is saved on the server for the signed-in wallet and follows the customer to other devices. It is private: only the customer, and the shop owner for customers who have a booking, can see it. The name and photo are chosen by the customer and are **not** identity-verified.
 - **Name at checkout:** the booking form starts with the saved profile name, and the customer can review or change it before paying. Each booking keeps its own copy of the name and wallet, so old receipts never change if the profile is edited later.
 - **Free slots only:** the customer picks a date and a time from slots that are actually available, in India time (Asia/Kolkata). A slot is held for 15 minutes while the customer pays and cannot be double booked, even by simultaneous requests.
@@ -188,7 +189,7 @@ The address and transaction above come from the Arc Studio deployment record in 
 
 ## Current limitations
 
-- **Setup needed:** bookings need a Postgres database and the two required server variables. Without them the site loads but booking, sign-in and the dashboard do not work.
+- **Setup needed:** bookings need a Postgres database with the migrations applied and the two required server variables. Without them the site loads but booking, profile, sign-in and the dashboard are unavailable, and the app says so (HTTP 503 with the missing setting names). Open `/api/health` on your site to see what is missing. Exact steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - **Shop hours are a default** (10:00 to 20:00 IST, 30-minute slots, one booking at a time). The owner should confirm them.
 - **Profile photos** are stored in the database (a small re-encoded JPEG per customer). There is no photo moderation, and no way for customers to hide their photo from the shop for a booking they made.
 - **Old bookings:** bookings saved by earlier versions in a browser's local storage are not read and are not moved to the server, because their owner cannot be verified.

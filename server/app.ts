@@ -3,6 +3,7 @@
  * Vercel (api/[...path].ts) and the local dev server both call it.
  */
 import { HttpError, json, parseCookies } from './http.js'
+import { health } from './health.js'
 import type { Deps } from './deps.js'
 import { SESSION_COOKIE, readSession } from './session.js'
 import { issueNonce, signOut, verifySignIn } from './auth.js'
@@ -33,6 +34,7 @@ const need = (c: Ctx) => {
 }
 
 const routes: Route[] = [
+  { method: 'GET', re: /^\/api\/health$/, run: c => health(c.deps) },
   { method: 'GET', re: /^\/api\/auth\/nonce$/, run: c => issueNonce(c.deps) },
   { method: 'POST', re: /^\/api\/auth\/verify$/, run: c => verifySignIn(c.req, c.deps) },
   { method: 'POST', re: /^\/api\/auth\/logout$/, run: c => signOut(c.deps) },
@@ -85,9 +87,18 @@ export function createApp(deps: Deps): (req: Request) => Promise<Response> {
       }
       return json({ error: pathMatched ? 'Method not allowed' : 'Not found' }, pathMatched ? 405 : 404)
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message, ...e.extra }, e.status)
+      if (e instanceof HttpError) return json({ error: e.message, ...(e.code ? { code: e.code } : {}), ...e.extra }, e.status)
+      const code = (e as { code?: string })?.code ?? ''
+      // Truthful messages for the two database problems an owner can fix themselves.
+      if (code === '42P01') {
+        return json({ error: 'The booking database has not been set up yet (migrations not applied). The shop owner needs to run the database setup.', code: 'migrations_missing' }, 503)
+      }
+      if (['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'CONNECT_TIMEOUT', '28P01', '28000', '3D000', 'ECONNRESET', 'CONNECTION_CLOSED', 'CONNECTION_DESTROYED'].includes(code)) {
+        console.error('Database unavailable:', code)
+        return json({ error: 'The booking database is not reachable or the database settings are wrong. The shop owner needs to check DATABASE_URL.', code: 'database_unreachable' }, 503)
+      }
       console.error('API error:', (e as Error)?.message ?? e)
-      return json({ error: 'Something went wrong on the server. Please try again.' }, 500)
+      return json({ error: 'Something went wrong on the server. Please try again.', code: 'server_error' }, 500)
     }
   }
 }

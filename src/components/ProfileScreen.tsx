@@ -9,7 +9,6 @@ import { AppKitButton, useDisconnect } from '@reown/appkit/react'
 import { BalanceCard } from './BalanceCard'
 import { ProfileCard } from './ProfileCard'
 import { HelpCard } from './HelpCard'
-import { toast } from 'sonner'
 import { useSession } from '@/lib/session'
 
 const ARC_TESTNET_CHAIN_ID = 5042002
@@ -57,7 +56,7 @@ export function ProfileScreen({ onTabChange }: Props) {
       <BalanceCard />
 
       {/* Booking account: wallet signature sign-in, merchant dashboard for the owner */}
-      {isConnected && (
+      {isConnected && session.signedIn && (
         <div
           className="rounded-2xl px-4 py-4 flex flex-col gap-3"
           style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
@@ -87,21 +86,7 @@ export function ProfileScreen({ onTabChange }: Props) {
                 </button>
               </div>
             </>
-          ) : (
-            <>
-              <p className="text-[14px]" style={{ color: 'var(--muted)' }}>
-                Sign in to see your bookings on any device. You sign one free message; no funds move and no private key is shared.
-              </p>
-              <button
-                onClick={() => void session.signIn().catch(e => toast.error(/rejected|denied/i.test(String((e as Error)?.message)) ? 'Sign-in was cancelled in your wallet.' : ((e as Error)?.message ?? 'Sign-in failed.')))}
-                disabled={session.signingIn}
-                className="self-start rounded-xl px-4 text-[14px] font-bold disabled:opacity-60"
-                style={{ minHeight: '44px', background: 'var(--platinum-gradient)', color: '#06130E' }}
-              >
-                {session.signingIn ? 'Waiting for wallet…' : 'Sign in with wallet'}
-              </button>
-            </>
-          )}
+          ) : null}
         </div>
       )}
 

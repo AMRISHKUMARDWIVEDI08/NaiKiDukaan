@@ -24,6 +24,7 @@ export function useSession() {
     queryKey: ['me'],
     queryFn: () => api<MeResponse>('/api/me'),
     staleTime: 30_000,
+    retry: 1,
   })
 
   // The session only counts when it belongs to the wallet that is connected right now.
@@ -62,6 +63,8 @@ export function useSession() {
     signedIn,
     isMerchant: signedIn && Boolean(me.data?.isMerchant),
     loading: me.isLoading,
+    /** set when the booking service itself cannot be used (not set up, database down, offline) */
+    serviceError: me.isError ? (me.error).message : null,
     signingIn,
     signIn,
     signOut,

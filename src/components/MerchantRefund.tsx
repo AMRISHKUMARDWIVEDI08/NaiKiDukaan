@@ -100,7 +100,7 @@ export function MerchantRefund({ booking, shopWallet, onDone }: { booking: Booki
           </dl>
           <p className="text-[12px] leading-relaxed" style={{ color: 'var(--subtle)' }}>
             Payments go straight to the shop wallet and the contract cannot reverse them, so this is a normal USDC transfer. The booking stays
-            Refund pending until the server verifies it on Arc Testnet.
+            Refund pending until the server verifies it on Arc Testnet. This is an Arc Testnet demo: the USDC has no real monetary value.
           </p>
 
           {onShopWallet ? (
