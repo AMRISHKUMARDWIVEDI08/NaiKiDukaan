@@ -5,7 +5,9 @@
  * - Tries to autoplay on page load. Browsers (especially Chrome on Android) often
  *   block that until the user interacts, so if play() is refused we start the music
  *   on the user's very first tap / key press anywhere on the page.
- * - There is no on/off switch. Loudness is a 0 to 100% volume (the header knob).
+ * - Music ON/OFF switch (header button). The choice is saved in localStorage and
+ *   respected on the next visit. OFF pauses immediately and never starts on a tap.
+ * - Loudness is a separate 0 to 100% volume (the header knob).
  *   0% keeps the track running silently so turning it up again is instant.
  * - Every fresh page load starts at 100% volume (a turn of the knob only lasts
  *   until the page is reloaded). Browsers still decide when sound may start.
@@ -15,6 +17,23 @@
 
 export const BGM_SRC = '/audio/sar-jo-tera-chakraye.mp3'
 const DEFAULT_VOLUME = 1
+const PREF_KEY = 'nkd-music'
+
+function readPref(): boolean {
+  try {
+    return window.localStorage.getItem(PREF_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+function writePref(on: boolean) {
+  try {
+    window.localStorage.setItem(PREF_KEY, on ? 'on' : 'off')
+  } catch {
+    // storage blocked (private mode): the choice just lasts for this visit
+  }
+}
 
 export interface BgAudioState {
   playing: boolean
@@ -22,9 +41,11 @@ export interface BgAudioState {
   available: boolean
   /** 0 to 1 */
   volume: number
+  /** the user's saved Music ON/OFF choice (default ON) */
+  enabled: boolean
 }
 
-let state: BgAudioState = { playing: false, available: true, volume: DEFAULT_VOLUME }
+let state: BgAudioState = { playing: false, available: true, volume: DEFAULT_VOLUME, enabled: true }
 const listeners = new Set<() => void>()
 let audio: HTMLAudioElement | null = null
 let started = false
@@ -37,7 +58,8 @@ function setState(next: Partial<BgAudioState>) {
   if (
     merged.playing === state.playing &&
     merged.available === state.available &&
-    merged.volume === state.volume
+    merged.volume === state.volume &&
+    merged.enabled === state.enabled
   ) {
     return
   }
@@ -79,20 +101,46 @@ async function attemptPlay(): Promise<boolean> {
   }
 }
 
+let disarm: (() => void) | null = null
+
 /** If the browser blocked autoplay, start on the first real interaction. */
 function armFirstGesture() {
+  if (disarm) return
   const events = ['pointerup', 'click', 'touchend', 'keydown'] as const
-  const cleanup = () => events.forEach(ev => document.removeEventListener(ev, handler, true))
-  function handler() {
+  const cleanup = () => {
+    events.forEach(ev => document.removeEventListener(ev, handler, true))
+    disarm = null
+  }
+  function handler(e: Event) {
     if (!wantPlaying) {
       cleanup()
       return
     }
+    // a tap on the music switch itself is handled by the switch
+    if (e.target instanceof Element && e.target.closest('[data-music-toggle]')) return
     void attemptPlay().then(ok => {
       if (ok) cleanup()
     })
   }
+  disarm = cleanup
   events.forEach(ev => document.addEventListener(ev, handler, { capture: true, passive: true }))
+}
+
+/** Turn the music ON or OFF and remember the choice for the next visit. */
+export function setMusicEnabled(on: boolean) {
+  writePref(on)
+  wantPlaying = on
+  setState({ enabled: on })
+  if (!audio) return
+  if (!on) {
+    disarm?.()
+    audio.pause()
+    return
+  }
+  if (!state.available) return
+  void attemptPlay().then(ok => {
+    if (!ok && state.available && wantPlaying) armFirstGesture()
+  })
 }
 
 /** Call once when the app starts. Safe to call more than once. */
@@ -100,8 +148,8 @@ export function initBackgroundAudio() {
   if (started || typeof window === 'undefined') return
   started = true
 
-  // always 100% on a fresh load
-  setState({ volume: DEFAULT_VOLUME })
+  // always 100% volume on a fresh load; ON/OFF comes from the saved choice
+  setState({ volume: DEFAULT_VOLUME, enabled: readPref() })
 
   audio = new Audio(BGM_SRC)
   audio.loop = true
@@ -113,6 +161,7 @@ export function initBackgroundAudio() {
   audio.addEventListener('pause', () => setState({ playing: false }))
   audio.addEventListener('error', () => {
     wantPlaying = false
+    disarm?.()
     setState({ available: false, playing: false })
   })
 
@@ -126,8 +175,9 @@ export function initBackgroundAudio() {
     }
   })
 
-  wantPlaying = true
+  wantPlaying = state.enabled
+  if (!wantPlaying) return
   void attemptPlay().then(ok => {
-    if (!ok && state.available) armFirstGesture()
+    if (!ok && state.available && wantPlaying) armFirstGesture()
   })
 }

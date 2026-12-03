@@ -10,6 +10,7 @@ import { useConnect, useConnectors, useAccount } from 'wagmi'
 import { useLang } from '@/lib/langContext'
 import { LANGS } from '@/lib/i18n'
 import { VolumeKnob } from './VolumeKnob'
+import { MusicToggle } from './MusicToggle'
 
 /** True when the viewport is narrower than 360px (very small Android phones). */
 const NARROW = '(max-width: 359px)'
@@ -136,7 +137,7 @@ export function Header({ onTabChange }: HeaderProps) {
           <AppKitButton balance="hide" size={narrow ? 'sm' : 'md'} label="Connect Wallet" loadingLabel="Connecting…" />
         </div>
       </div>
-      {/* Language selector + music volume knob (own row: never overlaps logo, text or wallet buttons) */}
+      {/* Language selector + music ON/OFF + music volume knob (own row: never overlaps logo, text or wallet buttons) */}
       <div className="app-container flex items-center gap-3 px-4 md:px-8 pb-2">
         <div
           className="flex flex-1 min-w-0 items-center gap-2 overflow-x-auto"
@@ -165,6 +166,7 @@ export function Header({ onTabChange }: HeaderProps) {
             )
           })}
         </div>
+        <MusicToggle />
         <VolumeKnob />
       </div>
     </header>
