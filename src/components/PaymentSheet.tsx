@@ -28,6 +28,8 @@ import { TokenUSDC } from '@web3icons/react'
 // USDC ERC-20 precompile on Arc: 0x3600...0000, 6 decimals
 // Explorer: https://explorer.testnet.arc.io
 import type { CartItem, BookingFormData } from '@/types'
+import { ReceiptActions } from './ReceiptActions'
+import { receiptFromVerifiedPayment } from '@/lib/receipt'
 
 const ARC_TESTNET_CHAIN_ID = 5042002
 const USDC_ADDRESS = '0x3600000000000000000000000000000000000000' as const
@@ -65,7 +67,7 @@ interface Props {
   bookingId?: string
   bookingForm?: BookingFormData
   onClose: () => void
-  onPaymentSuccess?: (txHash: string, txUrl: string, walletAddress: string) => void
+  onPaymentSuccess?: (txHash: string, txUrl: string, walletAddress: string, paidAtIso: string) => void
 }
 
 function parseOnchainError(error: unknown): string {
@@ -84,7 +86,7 @@ function parseOnchainError(error: unknown): string {
 
 type VerifyState = 'idle' | 'verifying' | 'verified' | 'failed'
 
-export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingForm, onClose, onPaymentSuccess }: Props) {
+export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose, onPaymentSuccess }: Props) {
   const { svcName } = useLang()
   const { address, isConnected, chainId } = useAccount()
   const wagmiConfig = useConfig()
@@ -105,6 +107,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
 
   const [verifyState, setVerifyState] = useState<VerifyState>('idle')
   const [verifyError, setVerifyError] = useState<string | null>(null)
+  const [paidAtIso, setPaidAtIso] = useState<string | null>(null)
 
   // Transfer-log verification — run once after receipt is confirmed.
   useEffect(() => {
@@ -146,9 +149,11 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
         }
 
         if (transferVerified) {
+          const verifiedAt = new Date().toISOString()
+          setPaidAtIso(verifiedAt)
           setVerifyState('verified')
           if (onPaymentSuccess && txHash && address) {
-            onPaymentSuccess(txHash, `${ARC_EXPLORER}/tx/${txHash}`, address)
+            onPaymentSuccess(txHash, `${ARC_EXPLORER}/tx/${txHash}`, address, verifiedAt)
           }
         } else {
           setVerifyState('failed')
@@ -164,6 +169,21 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
 
   const timedOut = Boolean(txHash && !receiptSuccess && !isConfirming && receiptFetchStatus === 'idle')
   const isFullyConfirmed = receiptSuccess && verifyState === 'verified'
+  // Downloadable receipt exists only after the tx receipt AND the Transfer log were verified.
+  const paidReceipt = isFullyConfirmed
+    ? receiptFromVerifiedPayment({
+        verified: true,
+        reference: bookingId,
+        customerName: bookingForm?.customerName,
+        items,
+        appointmentDate: bookingForm?.appointmentDate,
+        appointmentTime: bookingForm?.appointmentTime,
+        totalUsdc,
+        txHash,
+        payerWallet: address,
+        paidAtIso: paidAtIso ?? undefined,
+      })
+    : null
 
   const wrongChain      = isConnected && chainId !== ARC_TESTNET_CHAIN_ID
   const barberOk        = Boolean(BARBER_ADDRESS?.startsWith('0x') && BARBER_ADDRESS.length === 42)
@@ -187,7 +207,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
     })
   }
 
-  const handleClose = () => { reset(); resetSwitch(); setVerifyState('idle'); setVerifyError(null); onClose() }
+  const handleClose = () => { reset(); resetSwitch(); setVerifyState('idle'); setVerifyError(null); setPaidAtIso(null); onClose() }
   const txUrl = txHash ? `${ARC_EXPLORER}/tx/${txHash}` : null
 
   const ctaLabel = () => {
@@ -414,6 +434,12 @@ export function PaymentSheet({ items, totalUsdc, bookingId: _bookingId, bookingF
                       <p className="text-[13px] mt-1.5 leading-relaxed" style={{ color:'var(--subtle)' }}>
                         ⚠ Saved on this device only. Not a confirmed appointment — contact the salon to confirm.
                       </p>
+                    </div>
+                  )}
+                  {paidReceipt && (
+                    <div className="mt-3">
+                      <p className="text-[13px] font-bold uppercase tracking-widest mb-2" style={{ color:'var(--muted)' }}>Payment receipt</p>
+                      <ReceiptActions receipt={paidReceipt} />
                     </div>
                   )}
                 </motion.div>

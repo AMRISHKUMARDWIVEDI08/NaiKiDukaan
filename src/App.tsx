@@ -124,14 +124,14 @@ function AppInner() {
     setActiveBookingId(null)
   }, [activeBookingId])
 
-  const handlePaymentSuccess = useCallback((txHash: string, txUrl: string, walletAddress: string) => {
+  const handlePaymentSuccess = useCallback((txHash: string, txUrl: string, walletAddress: string, paidAtIso: string) => {
     if (!activeBookingId) return
     updateBooking(activeBookingId, {
       status: 'paid',
       txHash,
       txUrl,
       walletAddress,
-      paidAt: new Date().toISOString(),
+      paidAt: paidAtIso,
     })
     // Only reached after the on-chain Transfer log was verified in PaymentSheet.
     speak(lang, PAYMENT_SPOKEN[lang])

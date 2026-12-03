@@ -36,6 +36,7 @@ Live site: <https://naikidukaan.vercel.app/>
 - **Cart and booking form:** customer name, appointment date and time.
 - **USDC payment on Arc Testnet** with a direct ERC-20 `transfer()` to the shop wallet. A payment is shown as confirmed only after the transaction receipt succeeds and a matching USDC `Transfer` log (payer, shop wallet, amount) is found.
 - **My Bookings** screen with a booking reference and a payment receipt link for verified payments.
+- **Downloadable receipts:** after a payment is verified, the success screen and each paid booking offer "Download PDF" and "Save as JPEG". The receipt shows the booking reference, customer, services, appointment, amount in USDC, "Payment verified", Arc Testnet, the full transaction hash with an Arc Explorer link, and the payment time (India time). Pending and failed bookings get no receipt. A receipt proves payment only; it says the appointment is awaiting shop confirmation.
 - **Treasury** screen with live balances, transfer history and charts.
 - **Six languages:** English, Hindi, Punjabi, Bengali, Tamil and Telugu.
 - **Background music** with an ON/OFF button (your choice is remembered in the browser) and a separate volume knob.

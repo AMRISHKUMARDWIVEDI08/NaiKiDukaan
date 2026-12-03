@@ -13,6 +13,8 @@ import { useAccount } from 'wagmi'
 import { AppKitButton } from '@reown/appkit/react'
 import { getBookingsByWallet, type Booking } from '@/lib/bookings'
 import { useLang } from '@/lib/langContext'
+import { receiptFromBooking } from '@/lib/receipt'
+import { ReceiptActions } from './ReceiptActions'
 
 const EXPLORER_TX = 'https://explorer.testnet.arc.io/tx/'
 
@@ -70,6 +72,8 @@ export function BookingsScreen() {
             const st = statusStyle(b.status)
             const label = b.status === 'paid' ? t('bk.paid') : b.status === 'failed' ? t('bk.failed') : t('bk.pending')
             const receiptUrl = b.txUrl ?? (b.txHash ? EXPLORER_TX + b.txHash : '')
+            // null unless the booking is "paid" (set only after the Transfer log was verified)
+            const receipt = receiptFromBooking(b)
             return (
               <li
                 key={b.id}
@@ -134,6 +138,7 @@ export function BookingsScreen() {
                       >
                         {t('bk.viewTx')}
                       </a>
+                      <ReceiptActions receipt={receipt} />
                     </div>
                   )}
 
