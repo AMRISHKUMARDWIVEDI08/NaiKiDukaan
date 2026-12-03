@@ -10,15 +10,23 @@
  */
 import { useLang } from '@/lib/langContext'
 import { useState } from 'react'
+import { toast } from 'sonner'
+import { useAppKit } from '@reown/appkit/react'
+import { Loader2 } from 'lucide-react'
 import type { CartItem } from '@/types'
 import type { BookingFormData } from '@/types'
+import { ApiError } from '@/lib/api'
+import { createBooking, useSlots, type CreatedBooking } from '@/lib/bookings'
+import { useSession } from '@/lib/session'
+import { SCHEDULE, addIstDays, istToday } from '@/shared/schedule'
 
 interface Props {
   items: CartItem[]
   onUpdateQty: (id: string, delta: number) => void
   onClearCart: () => void
   onBack: () => void
-  onCheckout: (totalUsdc: string, booking: BookingFormData) => void
+  /** called once the server holds the slot; payment comes next */
+  onCheckout: (created: CreatedBooking, form: BookingFormData) => void
 }
 
 export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout }: Props) {
@@ -26,15 +34,51 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
   const [customerName, setCustomerName]       = useState('')
   const [appointmentDate, setAppointmentDate] = useState('')
   const [appointmentTime, setAppointmentTime] = useState('')
+  const [slotStart, setSlotStart]             = useState('')
   const [formTouched, setFormTouched]         = useState(false)
+  const [busy, setBusy]                       = useState(false)
+  const { open: openWallet } = useAppKit()
+  const session = useSession()
+  const slots = useSlots(appointmentDate)
 
   const nameValid = customerName.trim().length >= 2
   const dateValid = appointmentDate.length === 10
-  const timeValid = appointmentTime.length === 5
+  const timeValid = appointmentTime.length === 5 && slotStart.length > 0
   const formValid = nameValid && dateValid && timeValid
 
-  // Minimum date = today — computed once via useMemo to satisfy purity lint
-  const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  // Appointment dates are India time (IST): today in IST, up to maxDaysAhead days ahead
+  const [today] = useState(() => istToday())
+  const lastDay = addIstDays(today, SCHEDULE.maxDaysAhead)
+
+  const startCheckout = async () => {
+    setFormTouched(true)
+    if (!formValid || busy) return
+    if (!session.isConnected) {
+      toast.info('Connect your wallet to book and pay.')
+      void openWallet()
+      return
+    }
+    setBusy(true)
+    try {
+      if (!session.signedIn) await session.signIn()
+      const created = await createBooking({
+        customerName: customerName.trim(),
+        items: items.map(i => ({ serviceId: i.service.id, qty: i.qty })),
+        slotStart,
+      })
+      onCheckout(created, { customerName: customerName.trim(), appointmentDate, appointmentTime })
+    } catch (e) {
+      const msg = e instanceof ApiError ? e.message : (e as { shortMessage?: string; message?: string })?.shortMessage ?? 'Could not start your booking.'
+      toast.error(/rejected|denied/i.test(msg) ? 'Sign-in was cancelled in your wallet.' : msg)
+      if (e instanceof ApiError && e.status === 409) {
+        setSlotStart('')
+        setAppointmentTime('')
+        void slots.refetch()
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
   // Sum prices as integers (cents × 100) to avoid float drift
   const totalCents = items.reduce((acc, item) => {
     return acc + Math.round(parseFloat(item.service.price) * 100) * item.qty
@@ -205,7 +249,7 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
               Appointment Details
             </p>
             <p className="text-[13px] mb-4 leading-relaxed" style={{ color: 'var(--subtle)' }}>
-              ⚠ Stored locally on this device only. Not confirmed until payment succeeds.
+              Times are India time (IST). Your slot is held for {SCHEDULE.holdMinutes} minutes while you pay. After payment the shop confirms your appointment.
             </p>
 
             {/* Name */}
@@ -243,7 +287,8 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
                 type="date"
                 value={appointmentDate}
                 min={today}
-                onChange={e => setAppointmentDate(e.target.value)}
+                max={lastDay}
+                onChange={e => { setAppointmentDate(e.target.value); setAppointmentTime(''); setSlotStart('') }}
                 onBlur={() => setFormTouched(true)}
                 className="w-full rounded-xl px-4 py-3 text-[15px] outline-none transition-all"
                 style={{
@@ -257,38 +302,54 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
               />
             </div>
 
-            {/* Time */}
+            {/* Available slots (India time) */}
             <div>
               <label className="block text-[13px] font-semibold mb-1.5" style={{ color: 'var(--muted)' }}>
-                Preferred Time *
+                Available time (IST) *
               </label>
-              <input
-                type="time"
-                value={appointmentTime}
-                onChange={e => setAppointmentTime(e.target.value)}
-                onBlur={() => setFormTouched(true)}
-                className="w-full rounded-xl px-4 py-3 text-[15px] outline-none transition-all"
-                style={{
-                  background: 'linear-gradient(180deg, #0A2018 0%, #0E2A20 100%)',
-                  boxShadow: 'inset 0 3px 8px rgba(0,0,0,0.55), 0 1px 0 rgba(255,238,176,0.18)',
-                  border: `1.5px solid ${formTouched && !timeValid ? 'rgba(224,107,107,0.6)' : 'rgba(230,193,104,0.55)'}`,
-                  color: 'var(--ink)',
-                  minHeight: '44px',
-                  colorScheme: 'dark',
-                }}
-              />
+              {!dateValid ? (
+                <p className="text-[13px]" style={{ color: 'var(--subtle)' }}>Pick a date to see free slots.</p>
+              ) : slots.isLoading ? (
+                <p className="text-[13px] flex items-center gap-2" style={{ color: 'var(--muted)' }}>
+                  <Loader2 className="size-4 animate-spin" /> Checking availability…
+                </p>
+              ) : slots.isError ? (
+                <p className="text-[13px]" style={{ color: 'var(--danger)' }}>Could not load slots. The booking service may be offline.</p>
+              ) : (slots.data ?? []).length === 0 ? (
+                <p className="text-[13px]" style={{ color: 'var(--muted)' }}>No free slots on this date. Try another day.</p>
+              ) : (
+                <div className="grid grid-cols-3 min-[400px]:grid-cols-4 gap-2" role="radiogroup" aria-label="Available times">
+                  {(slots.data ?? []).map(sl => {
+                    const on = sl.start === slotStart
+                    return (
+                      <button
+                        key={sl.start}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => { setSlotStart(sl.start); setAppointmentTime(sl.time) }}
+                        className="rounded-xl text-[14px] font-semibold tabular-nums"
+                        style={{
+                          minHeight: '44px',
+                          background: on ? 'var(--platinum-gradient)' : 'var(--surface)',
+                          color: on ? '#06130E' : 'var(--ink)',
+                          border: on ? '1px solid transparent' : `1px solid ${formTouched && !timeValid ? 'rgba(224,107,107,0.6)' : 'var(--border)'}`,
+                        }}
+                      >
+                        {sl.time}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
           {/* Pay CTA — inline at bottom of scroll, pb-24 gives TabBar clearance */}
           <div className="px-0 pt-2 pb-24">
             <button
-              onClick={() => {
-                setFormTouched(true)
-                if (!formValid) return
-                onCheckout(totalUsdc, { customerName: customerName.trim(), appointmentDate, appointmentTime })
-              }}
-              disabled={formTouched && !formValid}
+              onClick={() => void startCheckout()}
+              disabled={busy || (formTouched && !formValid)}
               className="w-full py-4 rounded-2xl font-bold text-[15px] flex items-center justify-between px-5 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               style={{
                 background: 'linear-gradient(135deg,#0E2A20 0%,#143A2D 100%)',
@@ -298,7 +359,10 @@ export function CartScreen({ items, onUpdateQty, onClearCart, onBack, onCheckout
                 boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
               }}
             >
-              <span>{t('cart.connectPay')}</span>
+              <span className="flex items-center gap-2">
+                {busy && <Loader2 className="size-4 animate-spin" />}
+                {busy ? 'Holding your slot…' : session.isConnected && !session.signedIn ? 'Sign in & book' : t('cart.connectPay')}
+              </span>
               <span className="display font-bold" style={{ color: 'var(--accent)' }}>
                 ${totalUsdc} USDC →
               </span>

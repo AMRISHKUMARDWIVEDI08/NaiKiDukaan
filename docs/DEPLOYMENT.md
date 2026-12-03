@@ -4,12 +4,62 @@ This page covers how the website is hosted and exactly what is known about the `
 
 ## Website hosting
 
-- Live site: <https://naikidukaan.vercel.app/> (Vercel). It responded with HTTP 200 when this page was written.
+- Live site: <https://naikidukaan.vercel.app/> (Vercel).
 - The repository has no `vercel.json`. The Vercel project settings (framework preset, build command, environment variables) are not recorded here.
-- A standard Vite setup works: install with `bun install`, build with `bun run build`, and serve the `dist/` folder.
-- `netlify.toml` is also in the repository and redirects `/rpc` to the Arc Testnet RPC. The app code reads the RPC directly from `https://rpc.testnet.arc.io` and does not call `/rpc`, so you do not need it. It was not used for the live Vercel site.
-- All environment variables are optional because the code has fallbacks (see the README). On your own host you should set `VITE_REOWN_PROJECT_ID` to your own Reown project id and allow your site's domain in the Reown dashboard.
-- There is no backend. The deployed site is static files only.
+- A standard Vite setup works: install, `bun run build`, serve `dist/`. Vercel also turns the `api/` folder into serverless functions, which is where the booking API runs.
+- `netlify.toml` is also in the repository and redirects `/rpc` to the Arc Testnet RPC. The app code reads the RPC directly from `https://rpc.testnet.arc.io` and does not call `/rpc`, so you do not need it. It was not used for the live Vercel site. It does not run the booking API: use Vercel (or another host that runs `api/` functions).
+- Website variables are optional because the code has fallbacks (see the README). On your own host set `VITE_REOWN_PROJECT_ID` to your own Reown project id and allow your site's domain in the Reown dashboard.
+
+## Booking backend (database and API)
+
+Bookings, sign-in sessions, slots, payment verification, the merchant dashboard and refunds run on the server in `server/`, exposed as one Vercel function at `api/[...path].ts`, with a Postgres database. Nothing about a booking is stored in the browser.
+
+### 1. Create the database (Supabase)
+
+1. Create a Supabase project.
+2. Copy the pooled connection string (Project settings > Database > Connection string, "Transaction pooler"). This is `DATABASE_URL`. It carries full database access: never commit it, never put it in a `VITE_` variable.
+3. Apply the schema from `supabase/migrations/` once:
+
+   ```bash
+   DATABASE_URL="<your connection string>" bun run db:migrate
+   ```
+
+   Or paste `supabase/migrations/20261203000000_booking_system.sql` into the Supabase SQL editor and run it once.
+
+The schema enables row level security on every table with no policies, and revokes access from the Supabase `anon` and `authenticated` roles, so the tables cannot be read through Supabase's public API or a public key. Only the server, using `DATABASE_URL`, reads and writes them, and the server decides who may see which booking. A unique index allows only one live booking per slot, which is what stops two people booking the same slot at the same moment.
+
+### 2. Set the server environment variables in the Vercel project
+
+Set these in Project Settings > Environment Variables (Production), then redeploy:
+
+- `DATABASE_URL` (required)
+- `SESSION_SECRET` (required): a random string of 32+ characters
+- `MERCHANT_OWNER_ADDRESSES` (recommended): the wallet(s) allowed to open the merchant dashboard. If unset, the shop wallet is the owner.
+- `MERCHANT_WALLET_ADDRESS` (optional): the wallet customers pay. If unset, `VITE_BARBER_WALLET_ADDRESS`, then the shop wallet in the repository, is used.
+- `ARC_RPC_URL`, `ALLOWED_ORIGINS` (optional)
+
+Without `DATABASE_URL` and `SESSION_SECRET`, every `/api` request returns an error and booking cannot work.
+
+### 3. Shop hours
+
+Hours are defaults in `src/shared/schedule.ts` (10:00 to 20:00 India time, 30-minute slots, one booking per slot, 15-minute payment hold, up to 30 days ahead). They are not from the original repository. Confirm or change them there and redeploy.
+
+### How verification works
+
+- **Sign-in:** the server issues a one-time code, the wallet signs a readable EIP-4361 message (no funds, no private key), the server checks the signature, the site address, the chain (5042002) and the code, and sets a signed HTTP-only cookie.
+- **Owner access:** the dashboard role comes from the server-side owner list and the verified wallet, never from anything the browser sends.
+- **Payment:** the server reads the transaction on Arc Testnet and requires a successful transaction with a USDC (`0x3600…0000`) Transfer event from the customer's signed-in wallet to the shop wallet for exactly the booking total. A transaction hash can be linked to only one booking.
+- **Refund:** the server requires a successful USDC transfer of exactly the paid amount to the customer's payer wallet, sent from the shop wallet, in a block at or after the payment. Until then the booking stays Refund pending.
+
+### Local development and tests
+
+```bash
+bun run db:migrate   # needs DATABASE_URL (a local Postgres works)
+bun run server       # API on port 3001; `bun run dev` proxies /api to it
+bun run test:api     # integration test against a local database
+```
+
+The integration test covers sign-in, privacy between customers, simultaneous bookings of one slot, payment and refund verification (with a stand-in for the chain, no real funds), hold expiry, and owner-only access. The server's Arc Testnet transfer check and signature check were also run against the real network, read-only, using an existing historical USDC transfer.
 
 ## Contract: NaiKiDukaanTreasury
 
@@ -125,5 +175,5 @@ The repository and deployment record do not contain, and this document therefore
 - The exact tool and command used for the deployment.
 - A committed copy of the compiler input (`contracts/out/` is gitignored), so it has to be regenerated as shown above.
 - Any Blockscout verification submission or its result.
-- Vercel project settings and which environment variables, if any, are set there.
+- Vercel project settings and which environment variables, if any, are set there (including whether the booking database and `SESSION_SECRET` are configured).
 - Automated tests or an independent audit for the contract.

@@ -5,7 +5,7 @@
  */
 
 import { useState, useCallback, useEffect } from 'react'
-import { useAccount, useAccountEffect, useSwitchChain } from 'wagmi'
+import { useAccountEffect, useSwitchChain } from 'wagmi'
 import { toast } from 'sonner'
 import { Header }              from '@/components/Header'
 import { TabBar }              from '@/components/TabBar'
@@ -20,20 +20,22 @@ import { CartScreen }          from '@/components/CartScreen'
 import { ProfileScreen }       from '@/components/ProfileScreen'
 import { PaymentSheet }        from '@/components/PaymentSheet'
 import type { Service, CartItem, BookingFormData } from '@/types'
-import { createBooking, updateBooking, getBookingById } from '@/lib/bookings'
+import { useQueryClient } from '@tanstack/react-query'
+import { MerchantScreen }      from '@/components/MerchantScreen'
+import { cancelBooking, type BookingDto, type CreatedBooking } from '@/lib/bookings'
 import { LanguageProvider } from '@/components/LanguageProvider'
 import { useLang } from '@/lib/langContext'
 import { PAYMENT_SPOKEN, speak } from '@/lib/i18n'
 import { initBackgroundAudio } from '@/lib/bgAudio'
 
-type Tab = 'home' | 'services' | 'bookings' | 'treasury' | 'cart' | 'profile'
+type Tab = 'home' | 'services' | 'bookings' | 'treasury' | 'cart' | 'profile' | 'merchant'
 
 const ARC_TESTNET_CHAIN_ID = 5042002
 
 function AppInner() {
-  const { address: connectedAddress } = useAccount()
   const { switchChain } = useSwitchChain()
   const { lang } = useLang()
+  const queryClient = useQueryClient()
 
   // Background music: try to autoplay; if the browser blocks it, start on the first tap.
   useEffect(() => { initBackgroundAudio() }, [])
@@ -58,7 +60,7 @@ function AppInner() {
   const [checkoutItems, setCheckoutItems]       = useState<CartItem[]>([])
   const [checkoutTotal, setCheckoutTotal]       = useState<string>('')
   const [checkoutBooking, setCheckoutBooking]   = useState<BookingFormData | null>(null)
-  const [activeBookingId, setActiveBookingId]   = useState<string | null>(null)
+  const [activeBooking, setActiveBooking]       = useState<CreatedBooking | null>(null)
   const [showPayment, setShowPayment]           = useState(false)
 
   // Cart helpers
@@ -90,52 +92,35 @@ function AppInner() {
     })
   }, [])
 
-  const handleCheckout = useCallback((totalUsdc: string, bookingForm: BookingFormData) => {
-    const items = [...cartItems]
-    setCheckoutItems(items)
-    setCheckoutTotal(totalUsdc)
+  // The server has already held the slot (CartScreen created the booking); payment comes next.
+  const handleCheckout = useCallback((created: CreatedBooking, bookingForm: BookingFormData) => {
+    setCheckoutItems([...cartItems])
+    setCheckoutTotal(created.booking.totalUsdc)
     setCheckoutBooking(bookingForm)
-    // Create a pending booking record immediately so it survives a crash/close
-    const booking = createBooking({
-      customerName: bookingForm.customerName,
-      appointmentDate: bookingForm.appointmentDate,
-      appointmentTime: bookingForm.appointmentTime,
-      items,
-      totalUsdc,
-      walletAddress: connectedAddress ?? '', // real address at checkout time; filled in on success if changed
-    })
-    setActiveBookingId(booking.id)
+    setActiveBooking(created)
     setShowPayment(true)
-  }, [cartItems, connectedAddress])
+  }, [cartItems])
 
-  const handlePaymentClose = useCallback(() => {
-    // If the booking was never paid (sheet closed before Transfer-log verified),
-    // mark it failed so it appears correctly in Profile rather than staying pending.
-    if (activeBookingId) {
-      const existing = getBookingById(activeBookingId)
-      if (existing && existing.status === 'pending') {
-        updateBooking(activeBookingId, { status: 'failed' })
-      }
+  const handlePaymentClose = useCallback((paymentSubmitted: boolean) => {
+    // Release the held slot right away if no payment was ever sent. If a payment was sent,
+    // the booking stays so the server can still verify it (see My Bookings).
+    if (activeBooking && !paymentSubmitted) {
+      void cancelBooking(activeBooking.booking.id).catch(() => undefined)
     }
+    void queryClient.invalidateQueries({ queryKey: ['bookings'] })
     setShowPayment(false)
     setCheckoutItems([])
     setCheckoutTotal('')
     setCheckoutBooking(null)
-    setActiveBookingId(null)
-  }, [activeBookingId])
+    setActiveBooking(null)
+  }, [activeBooking, queryClient])
 
-  const handlePaymentSuccess = useCallback((txHash: string, txUrl: string, walletAddress: string, paidAtIso: string) => {
-    if (!activeBookingId) return
-    updateBooking(activeBookingId, {
-      status: 'paid',
-      txHash,
-      txUrl,
-      walletAddress,
-      paidAt: paidAtIso,
-    })
-    // Only reached after the on-chain Transfer log was verified in PaymentSheet.
+  // Only reached after the SERVER verified the Arc Testnet transaction and USDC Transfer.
+  const handlePaymentSuccess = useCallback((_booking: BookingDto) => {
+    void queryClient.invalidateQueries({ queryKey: ['bookings'] })
+    void queryClient.invalidateQueries({ queryKey: ['notifications'] })
     speak(lang, PAYMENT_SPOKEN[lang])
-  }, [activeBookingId, lang])
+  }, [lang, queryClient])
 
   const handleSelectService = useCallback((service: Service) => {
     setDetailService(service)
@@ -218,6 +203,10 @@ function AppInner() {
       )
     }
 
+    if (activeTab === 'merchant') {
+      return <MerchantScreen />
+    }
+
     if (activeTab === 'profile') {
       return <ProfileScreen onTabChange={handleTabChange} />
     }
@@ -245,7 +234,8 @@ function AppInner() {
         <PaymentSheet
           items={checkoutItems}
           totalUsdc={checkoutTotal}
-          bookingId={activeBookingId ?? undefined}
+          bookingId={activeBooking?.booking.id}
+          payTo={activeBooking?.payTo}
           bookingForm={checkoutBooking}
           onClose={handlePaymentClose}
           onPaymentSuccess={handlePaymentSuccess}

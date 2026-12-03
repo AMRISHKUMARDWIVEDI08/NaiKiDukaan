@@ -1,155 +1,266 @@
 /**
- * BookingsScreen — booked services, token and status, verified receipts.
+ * BookingsScreen: the signed-in customer's bookings, read from the server.
  *
- * Honest by design:
- * - "Token" is the booking reference (BK-...). There is no shop backend, so the
- *   live queue position is NOT tracked; the screen says so.
- * - A receipt is shown only for bookings marked "paid", which the app sets only
- *   after the Arc Testnet Transfer log was verified (see PaymentSheet).
- * - Data lives in this browser's localStorage: device-local, not private.
+ * - Bookings belong to the wallet that signed in, so they show on every device that
+ *   signs in with the same wallet, and never show another customer's records.
+ * - Booking status (the shop's decision) and payment status (verified on Arc Testnet)
+ *   are shown separately. "Confirmed" appears only after the shop confirmed.
+ * - The page re-reads the server every few seconds, so a confirm or decline made by
+ *   the shop shows up without reloading.
  */
 import { useState } from 'react'
-import { useAccount } from 'wagmi'
+import { toast } from 'sonner'
+import { useQueryClient } from '@tanstack/react-query'
 import { AppKitButton } from '@reown/appkit/react'
-import { getBookingsByWallet, type Booking } from '@/lib/bookings'
+import { Loader2 } from 'lucide-react'
+import { ApiError } from '@/lib/api'
+import {
+  BOOKING_STATUS_LABEL,
+  PAYMENT_STATUS_LABEL,
+  cancelBooking,
+  markNotificationsRead,
+  useMyBookings,
+  useNotifications,
+  verifyPayment,
+  type BookingDto,
+} from '@/lib/bookings'
 import { useLang } from '@/lib/langContext'
 import { receiptFromBooking } from '@/lib/receipt'
+import { useSession } from '@/lib/session'
+import { formatIst } from '@/shared/schedule'
 import { ReceiptActions } from './ReceiptActions'
 
 const EXPLORER_TX = 'https://explorer.testnet.arc.io/tx/'
+const card = { background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' } as const
 
-function statusStyle(status: Booking['status']) {
-  if (status === 'paid')   return { fg: '#5aad7a', bg: 'rgba(90,173,122,0.16)' }
-  if (status === 'failed') return { fg: '#e06b6b', bg: 'rgba(224,107,107,0.16)' }
-  return { fg: 'var(--accent)', bg: 'rgba(230,193,104,0.12)' }
+type Tone = { fg: string; bg: string }
+const GREEN: Tone = { fg: '#5aad7a', bg: 'rgba(90,173,122,0.16)' }
+const RED: Tone = { fg: '#e06b6b', bg: 'rgba(224,107,107,0.16)' }
+const GOLD: Tone = { fg: 'var(--accent)', bg: 'rgba(230,193,104,0.12)' }
+const GREY: Tone = { fg: 'var(--muted)', bg: 'rgba(255,255,255,0.05)' }
+
+const bookingTone = (s: BookingDto['bookingStatus']): Tone =>
+  s === 'confirmed' || s === 'completed' ? GREEN : s === 'declined' || s === 'cancelled' ? RED : s === 'awaiting_confirmation' ? GOLD : GREY
+const paymentTone = (s: BookingDto['paymentStatus']): Tone =>
+  s === 'paid' || s === 'refunded' ? GREEN : s === 'failed' ? RED : s === 'refund_pending' ? GOLD : GREY
+
+function Badge({ label, value, tone }: { label: string; value: string; tone: Tone }) {
+  return (
+    <div className="flex flex-col gap-0.5 min-w-0">
+      <span className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--muted)' }}>{label}</span>
+      <span className="text-[13px] font-bold px-2.5 py-1 rounded-full text-center" style={{ color: tone.fg, background: tone.bg, border: `1px solid ${tone.fg}` }}>
+        {value}
+      </span>
+    </div>
+  )
+}
+
+function statusNote(b: BookingDto): string | null {
+  if (b.bookingStatus === 'awaiting_payment') return 'Your slot is held while you pay. If payment is not verified in time the slot is released.'
+  if (b.bookingStatus === 'awaiting_confirmation') return 'Payment is verified. The shop has not confirmed your appointment yet.'
+  if (b.paymentStatus === 'refund_pending') return 'The shop owes you a refund of this payment. It stays Refund pending until the refund is verified on Arc Testnet.'
+  if (b.paymentStatus === 'refunded') return 'Refund sent and verified on Arc Testnet.'
+  if (b.bookingStatus === 'confirmed') return 'The shop confirmed your appointment.'
+  return null
+}
+
+function BookingCard({ b }: { b: BookingDto }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState<'check' | 'cancel' | null>(null)
+  const receipt = receiptFromBooking(b) // null unless the server verified the payment (Paid)
+  const note = statusNote(b)
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ['bookings'] })
+  const check = async () => {
+    setBusy('check')
+    try {
+      const r = await verifyPayment(b.id)
+      toast[r.verification === 'pending' ? 'info' : 'success'](
+        r.verification === 'pending' ? 'Not on Arc Testnet yet. Try again in a moment.' : 'Payment verified.',
+      )
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not check the payment.')
+    } finally {
+      setBusy(null)
+      void refresh()
+    }
+  }
+  const cancel = async () => {
+    setBusy('cancel')
+    try {
+      await cancelBooking(b.id)
+      toast.success('Slot released.')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not cancel.')
+    } finally {
+      setBusy(null)
+      void refresh()
+    }
+  }
+
+  return (
+    <li className="rounded-2xl overflow-hidden" style={card}>
+      <div className="px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
+        <p className="text-[12px] uppercase tracking-wider" style={{ color: 'var(--muted)' }}>Booking reference</p>
+        <p className="mono text-[15px] font-bold break-all" style={{ color: 'var(--ink)' }}>{b.id}</p>
+        <div className="grid grid-cols-2 gap-2 mt-3">
+          <Badge label="Booking" value={BOOKING_STATUS_LABEL[b.bookingStatus]} tone={bookingTone(b.bookingStatus)} />
+          <Badge label="Payment" value={PAYMENT_STATUS_LABEL[b.paymentStatus]} tone={paymentTone(b.paymentStatus)} />
+        </div>
+      </div>
+
+      <div className="px-4 py-3 flex flex-col gap-2">
+        <div className="flex justify-between gap-3">
+          <span className="text-[13px]" style={{ color: 'var(--muted)' }}>Appointment</span>
+          <span className="text-[13px] font-semibold tabular-nums text-right" style={{ color: 'var(--ink)' }}>{formatIst(b.slotStart)}</span>
+        </div>
+        <ul className="flex flex-col gap-1 pt-1" role="list">
+          {b.items.map(i => (
+            <li key={i.serviceId} className="flex justify-between gap-3 text-[15px]">
+              <span style={{ color: 'var(--ink-2)' }}>{i.name} × {i.qty}</span>
+              <span className="tabular-nums shrink-0" style={{ color: 'var(--ink)' }}>${i.lineUsdc}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex justify-between pt-2" style={{ borderTop: '1px solid var(--border)' }}>
+          <span className="text-[15px] font-bold" style={{ color: 'var(--ink)' }}>Total</span>
+          <span className="display text-[15px] font-bold tabular-nums" style={{ color: 'var(--accent)' }}>${b.totalUsdc} USDC</span>
+        </div>
+
+        {note && <p className="text-[13px] leading-relaxed" style={{ color: 'var(--subtle)' }}>{note}</p>}
+        {b.decisionNote && <p className="text-[13px]" style={{ color: 'var(--muted)' }}>Shop note: {b.decisionNote}</p>}
+
+        {b.paymentTxHash && (
+          <div className="rounded-xl px-3 py-2.5" style={{ background: 'rgba(90,173,122,0.1)', border: '1px solid rgba(90,173,122,0.3)' }}>
+            <p className="text-[13px] font-semibold" style={{ color: '#5aad7a' }}>Payment transaction</p>
+            <a href={EXPLORER_TX + b.paymentTxHash} target="_blank" rel="noopener noreferrer" className="mono text-[13px] underline break-all inline-block py-1" style={{ color: 'var(--ink-2)' }}>
+              {b.paymentTxHash.slice(0, 10)}…{b.paymentTxHash.slice(-8)}
+            </a>
+            {b.paidAt && <p className="text-[12px]" style={{ color: 'var(--muted)' }}>Verified on Arc Testnet · {formatIst(b.paidAt)}</p>}
+            <ReceiptActions receipt={receipt} />
+          </div>
+        )}
+
+        {b.refund && (
+          <div className="rounded-xl px-3 py-2.5" style={{ background: 'rgba(230,193,104,0.08)', border: '1px solid var(--border)' }}>
+            <p className="text-[13px] font-semibold" style={{ color: 'var(--ink)' }}>Refund of ${b.refund.amountUsdc} USDC</p>
+            <a href={EXPLORER_TX + b.refund.txHash} target="_blank" rel="noopener noreferrer" className="mono text-[13px] underline break-all inline-block py-1" style={{ color: 'var(--ink-2)' }}>
+              {b.refund.txHash.slice(0, 10)}…{b.refund.txHash.slice(-8)}
+            </a>
+            <p className="text-[12px]" style={{ color: 'var(--muted)' }}>Verified on Arc Testnet · {formatIst(b.refund.at)}</p>
+          </div>
+        )}
+
+        {b.bookingStatus === 'awaiting_payment' && (
+          <div className="flex gap-2 pt-1">
+            {b.submittedTxHash && (
+              <button onClick={() => void check()} disabled={busy !== null} className="flex-1 rounded-xl text-[14px] font-bold flex items-center justify-center gap-2 disabled:opacity-60" style={{ minHeight: '48px', background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--ink)' }}>
+                {busy === 'check' && <Loader2 className="size-4 animate-spin" />} Check payment
+              </button>
+            )}
+            <button onClick={() => void cancel()} disabled={busy !== null} className="flex-1 rounded-xl text-[14px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60" style={{ minHeight: '48px', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--muted)' }}>
+              {busy === 'cancel' && <Loader2 className="size-4 animate-spin" />} Release slot
+            </button>
+          </div>
+        )}
+      </div>
+    </li>
+  )
 }
 
 export function BookingsScreen() {
-  const { t, svcName } = useLang()
-  const { address } = useAccount()
-  const [refreshKey, setRefreshKey] = useState(0)
+  const { t } = useLang()
+  const session = useSession()
+  const qc = useQueryClient()
+  const bookings = useMyBookings(session.signedIn)
+  const notes = useNotifications(session.signedIn)
+  const unread = (notes.data ?? []).filter(n => !n.readAt)
 
-  // Read synchronously during render; refreshKey re-reads after "Refresh".
-  const bookings: Booking[] = address && refreshKey >= 0
-    ? [...getBookingsByWallet(address)].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    : []
+  const signIn = async () => {
+    try {
+      await session.signIn()
+    } catch (e) {
+      const msg = (e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? 'Sign-in failed.'
+      toast.error(/rejected|denied/i.test(msg) ? 'Sign-in was cancelled in your wallet.' : msg)
+    }
+  }
 
   return (
     <div className="flex flex-col app-container app-narrow px-4 pt-6 pb-28 gap-4">
       <div className="flex items-center justify-between">
         <h2 className="display font-bold text-xl" style={{ color: 'var(--ink)' }}>{t('nav.bookings')}</h2>
-        {address && (
+        {session.signedIn && (
           <button
-            onClick={() => setRefreshKey(k => k + 1)}
+            onClick={() => void qc.invalidateQueries({ queryKey: ['bookings'] })}
             className="rounded-xl px-3 text-[13px] font-semibold"
-            style={{ minHeight: '44px', background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)', color: 'var(--muted)' }}
+            style={{ minHeight: '44px', ...card, color: 'var(--muted)' }}
+            aria-label="Refresh bookings"
           >
             ↻
           </button>
         )}
       </div>
 
-      <p className="text-[13px] leading-relaxed" style={{ color: 'var(--subtle)' }}>{t('bk.local')}</p>
+      <p className="text-[13px] leading-relaxed" style={{ color: 'var(--subtle)' }}>
+        Your bookings are saved securely on the server and linked to your wallet. Sign in with the same wallet on any device to see them.
+      </p>
 
-      {!address ? (
-        <div
-          className="rounded-2xl px-4 py-8 flex flex-col items-center gap-4 text-center"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
-        >
+      {!session.isConnected ? (
+        <div className="rounded-2xl px-4 py-8 flex flex-col items-center gap-4 text-center" style={card}>
           <p className="text-[15px]" style={{ color: 'var(--muted)' }}>{t('bk.connect')}</p>
           <AppKitButton label="Connect Wallet" balance="hide" />
         </div>
-      ) : bookings.length === 0 ? (
-        <div
-          className="rounded-2xl px-4 py-8 text-center"
-          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
-        >
-          <p className="text-[15px]" style={{ color: 'var(--muted)' }}>{t('bk.empty')}</p>
+      ) : !session.signedIn ? (
+        <div className="rounded-2xl px-4 py-8 flex flex-col items-center gap-3 text-center" style={card}>
+          <p className="text-[15px]" style={{ color: 'var(--ink)' }}>Sign in to see your bookings</p>
+          <p className="text-[13px] max-w-[34ch]" style={{ color: 'var(--muted)' }}>
+            You sign one free message in your wallet. It sends no funds and never shares a private key or seed phrase.
+          </p>
+          <button
+            onClick={() => void signIn()}
+            disabled={session.signingIn || session.loading}
+            className="rounded-2xl px-6 text-[15px] font-bold flex items-center gap-2 disabled:opacity-60"
+            style={{ minHeight: '48px', background: 'var(--platinum-gradient)', color: '#06130E', boxShadow: 'var(--shadow-raised-gold)' }}
+          >
+            {session.signingIn && <Loader2 className="size-4 animate-spin" />} Sign in with wallet
+          </button>
         </div>
       ) : (
-        <ul className="flex flex-col gap-3" role="list">
-          {bookings.map(b => {
-            const st = statusStyle(b.status)
-            const label = b.status === 'paid' ? t('bk.paid') : b.status === 'failed' ? t('bk.failed') : t('bk.pending')
-            const receiptUrl = b.txUrl ?? (b.txHash ? EXPLORER_TX + b.txHash : '')
-            // null unless the booking is "paid" (set only after the Transfer log was verified)
-            const receipt = receiptFromBooking(b)
-            return (
-              <li
-                key={b.id}
-                className="rounded-2xl overflow-hidden"
-                style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
-              >
-                {/* Token + status */}
-                <div className="px-4 py-3 flex items-center justify-between gap-3" style={{ background: st.bg, borderBottom: '1px solid var(--border)' }}>
-                  <div className="min-w-0">
-                    <p className="text-[12px] uppercase tracking-wider" style={{ color: 'var(--muted)' }}>{t('bk.token')}</p>
-                    <p className="mono text-[15px] font-bold truncate" style={{ color: 'var(--ink)' }}>{b.id}</p>
-                  </div>
-                  <span className="shrink-0 text-[13px] font-bold px-2.5 py-1 rounded-full" style={{ color: st.fg, border: `1px solid ${st.fg}` }}>
-                    {label}
-                  </span>
-                </div>
+        <>
+          {unread.length > 0 && (
+            <div className="rounded-2xl px-4 py-3 flex flex-col gap-2" style={{ ...card, border: '1px solid var(--border-strong)' }}>
+              <div className="flex items-center justify-between">
+                <p className="text-[13px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>Updates</p>
+                <button
+                  onClick={() => void markNotificationsRead().then(() => qc.invalidateQueries({ queryKey: ['notifications'] }))}
+                  className="text-[13px] font-semibold px-2"
+                  style={{ color: 'var(--muted)', minHeight: '32px' }}
+                >
+                  Mark read
+                </button>
+              </div>
+              {unread.slice(0, 4).map(n => (
+                <p key={n.id} className="text-[14px] leading-snug" style={{ color: 'var(--ink)' }}>{n.message}</p>
+              ))}
+            </div>
+          )}
 
-                <div className="px-4 py-3 flex flex-col gap-2">
-                  <div className="flex justify-between gap-3">
-                    <span className="text-[13px]" style={{ color: 'var(--muted)' }}>{t('bk.when')}</span>
-                    <span className="text-[13px] font-semibold tabular-nums" style={{ color: 'var(--ink)' }}>
-                      {b.appointmentDate} {b.appointmentTime}
-                    </span>
-                  </div>
-
-                  <ul className="flex flex-col gap-1 pt-1" role="list">
-                    {b.items.map(i => (
-                      <li key={i.service.id} className="flex justify-between gap-3 text-[15px]">
-                        <span style={{ color: 'var(--ink-2)' }}>{svcName(i.service)} × {i.qty}</span>
-                        <span className="tabular-nums shrink-0" style={{ color: 'var(--ink)' }}>
-                          ${(Math.round(parseFloat(i.service.price) * 100) * i.qty / 100).toFixed(2)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="flex justify-between pt-2" style={{ borderTop: '1px solid var(--border)' }}>
-                    <span className="text-[15px] font-bold" style={{ color: 'var(--ink)' }}>{t('cart.total')}</span>
-                    <span className="display text-[15px] font-bold tabular-nums" style={{ color: 'var(--accent)' }}>
-                      ${b.totalUsdc} USDC
-                    </span>
-                  </div>
-
-                  {b.status === 'paid' && b.txHash && (
-                    <div className="rounded-xl px-3 py-2.5 mt-1" style={{ background: 'rgba(90,173,122,0.1)', border: '1px solid rgba(90,173,122,0.3)' }}>
-                      <p className="text-[13px] font-semibold" style={{ color: '#5aad7a' }}>✓ {t('bk.receipt')}</p>
-                      <a
-                        href={receiptUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mono text-[13px] underline break-all inline-block py-1"
-                        style={{ color: 'var(--ink-2)' }}
-                      >
-                        {b.txHash.slice(0, 10)}…{b.txHash.slice(-8)}
-                      </a>
-                      <a
-                        href={receiptUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block text-[13px] font-semibold py-1"
-                        style={{ color: 'var(--accent)', minHeight: '32px' }}
-                      >
-                        {t('bk.viewTx')}
-                      </a>
-                      <ReceiptActions receipt={receipt} />
-                    </div>
-                  )}
-
-                  {b.status === 'paid' && (
-                    <p className="text-[13px] leading-relaxed" style={{ color: 'var(--subtle)' }}>{t('bk.queue')}</p>
-                  )}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+          {bookings.isLoading ? (
+            <p className="text-[14px] flex items-center gap-2" style={{ color: 'var(--muted)' }}><Loader2 className="size-4 animate-spin" /> Loading your bookings…</p>
+          ) : bookings.isError ? (
+            <div className="rounded-2xl px-4 py-6 text-center" style={card}>
+              <p className="text-[14px]" style={{ color: 'var(--danger)' }}>Could not load your bookings. The booking service may be offline.</p>
+            </div>
+          ) : (bookings.data ?? []).length === 0 ? (
+            <div className="rounded-2xl px-4 py-8 text-center" style={card}>
+              <p className="text-[15px]" style={{ color: 'var(--muted)' }}>{t('bk.empty')}</p>
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-3" role="list">
+              {(bookings.data ?? []).map(b => <BookingCard key={b.id} b={b} />)}
+            </ul>
+          )}
+        </>
       )}
     </div>
   )

@@ -1,0 +1,209 @@
+/**
+ * MerchantScreen: the shop owner's dashboard.
+ *
+ * Access is enforced on the SERVER: it only returns data and accepts actions for a
+ * wallet on its owner allowlist, after that wallet signed in with a verified signature.
+ * This screen merely reflects that: a non-owner sees a locked message and no data.
+ */
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { useQueryClient } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
+import { ApiError } from '@/lib/api'
+import {
+  BOOKING_STATUS_LABEL,
+  PAYMENT_STATUS_LABEL,
+  merchantAction,
+  useMerchantBookings,
+  type BookingDto,
+} from '@/lib/bookings'
+import { useSession } from '@/lib/session'
+import { formatIst } from '@/shared/schedule'
+import { MerchantRefund } from './MerchantRefund'
+
+const EXPLORER_TX = 'https://explorer.testnet.arc.io/tx/'
+const card = { background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' } as const
+
+function Row({ k, children }: { k: string; children: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3 text-[13px]">
+      <span className="shrink-0" style={{ color: 'var(--muted)' }}>{k}</span>
+      <span className="text-right min-w-0 break-words" style={{ color: 'var(--ink)' }}>{children}</span>
+    </div>
+  )
+}
+
+function Details({ b }: { b: BookingDto }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Row k="Customer"><span className="font-semibold">{b.customerName}</span></Row>
+      <Row k="Appointment (IST)"><span className="font-semibold tabular-nums">{formatIst(b.slotStart)}</span></Row>
+      <Row k="Services">
+        {b.items.map(i => <span key={i.serviceId} className="block">{i.name} × {i.qty}</span>)}
+      </Row>
+      <Row k="Amount"><span className="font-bold tabular-nums" style={{ color: 'var(--accent)' }}>{b.totalUsdc} USDC</span></Row>
+      <Row k="Booking">{BOOKING_STATUS_LABEL[b.bookingStatus]}</Row>
+      <Row k="Payment">{PAYMENT_STATUS_LABEL[b.paymentStatus]}</Row>
+      {b.payerWallet && (
+        <div className="text-[13px]">
+          <span style={{ color: 'var(--muted)' }}>Payer wallet</span>
+          <p className="mono break-all" style={{ color: 'var(--ink)' }}>{b.payerWallet}</p>
+        </div>
+      )}
+      {b.paymentTxHash && (
+        <div className="text-[13px]">
+          <span style={{ color: 'var(--muted)' }}>Verified transaction hash</span>
+          <a href={EXPLORER_TX + b.paymentTxHash} target="_blank" rel="noopener noreferrer" className="mono break-all underline block py-0.5" style={{ color: 'var(--accent)' }}>
+            {b.paymentTxHash}
+          </a>
+        </div>
+      )}
+      <p className="mono text-[11px]" style={{ color: 'var(--subtle)' }}>{b.id}</p>
+    </div>
+  )
+}
+
+export function MerchantScreen() {
+  const session = useSession()
+  const qc = useQueryClient()
+  const data = useMerchantBookings(session.isMerchant)
+  const [busy, setBusy] = useState<string | null>(null)
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ['merchant', 'bookings'] })
+
+  const act = async (b: BookingDto, action: 'confirm' | 'decline' | 'cancel' | 'complete') => {
+    if (action === 'decline' && !window.confirm('Decline this booking? The slot is released and the payment becomes Refund pending.')) return
+    if (action === 'cancel' && !window.confirm('Cancel this confirmed booking? The slot is released and the payment becomes Refund pending.')) return
+    setBusy(`${b.id}:${action}`)
+    try {
+      await merchantAction(b.id, action)
+      toast.success(action === 'confirm' ? 'Booking confirmed. The customer is notified.' : action === 'complete' ? 'Marked completed.' : 'Done. The customer is notified.')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Action failed.')
+    } finally {
+      setBusy(null)
+      void refresh()
+    }
+  }
+
+  if (!session.signedIn || !session.isMerchant) {
+    return (
+      <div className="flex flex-col app-container app-narrow px-4 pt-6 pb-28 gap-4">
+        <h2 className="display font-bold text-xl" style={{ color: 'var(--ink)' }}>Merchant dashboard</h2>
+        <div className="rounded-2xl px-4 py-8 text-center flex flex-col gap-3 items-center" style={card}>
+          <p className="text-[15px]" style={{ color: 'var(--ink)' }}>
+            {!session.isConnected ? 'Connect the shop wallet to continue.' : session.signedIn ? 'This wallet is not the shop owner.' : 'Sign in with the shop wallet.'}
+          </p>
+          <p className="text-[13px] max-w-[36ch]" style={{ color: 'var(--muted)' }}>
+            Only the shop owner wallet configured on the server can see customers, payments and refunds. The server checks this on every request.
+          </p>
+          {session.isConnected && !session.signedIn && (
+            <button
+              onClick={() => void session.signIn().catch(e => toast.error((e as Error)?.message ?? 'Sign-in failed.'))}
+              disabled={session.signingIn}
+              className="rounded-2xl px-6 text-[15px] font-bold disabled:opacity-60"
+              style={{ minHeight: '48px', background: 'var(--platinum-gradient)', color: '#06130E' }}
+            >
+              {session.signingIn ? 'Waiting for wallet…' : 'Sign in with wallet'}
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  const all = data.data?.bookings ?? []
+  const shopWallet = data.data?.merchantWallet ?? ''
+  const pending = all.filter(b => b.bookingStatus === 'awaiting_confirmation' && b.paymentStatus === 'paid').sort((a, b) => (a.paidAt ?? '').localeCompare(b.paidAt ?? ''))
+  const refunds = all.filter(b => b.paymentStatus === 'refund_pending')
+  const confirmed = all.filter(b => b.bookingStatus === 'confirmed').sort((a, b) => a.slotStart.localeCompare(b.slotStart))
+  const rest = all.filter(b => !pending.includes(b) && !refunds.includes(b) && !confirmed.includes(b))
+
+  const Btn = ({ b, action, label, primary }: { b: BookingDto; action: 'confirm' | 'decline' | 'cancel' | 'complete'; label: string; primary?: boolean }) => (
+    <button
+      onClick={() => void act(b, action)}
+      disabled={busy !== null}
+      className="flex-1 rounded-xl text-[14px] font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+      style={{
+        minHeight: '48px',
+        background: primary ? 'var(--platinum-gradient)' : 'var(--surface)',
+        color: primary ? '#06130E' : 'var(--ink)',
+        border: primary ? '1px solid transparent' : '1px solid var(--border-strong)',
+      }}
+    >
+      {busy === `${b.id}:${action}` && <Loader2 className="size-4 animate-spin" />} {label}
+    </button>
+  )
+
+  return (
+    <div className="flex flex-col app-container app-narrow px-4 pt-6 pb-28 gap-5">
+      <div className="flex items-center justify-between">
+        <h2 className="display font-bold text-xl" style={{ color: 'var(--ink)' }}>Merchant dashboard</h2>
+        <button onClick={() => void refresh()} className="rounded-xl px-3 text-[13px] font-semibold" style={{ minHeight: '44px', ...card, color: 'var(--muted)' }} aria-label="Refresh">↻</button>
+      </div>
+
+      {data.isLoading && <p className="text-[14px] flex items-center gap-2" style={{ color: 'var(--muted)' }}><Loader2 className="size-4 animate-spin" /> Loading…</p>}
+      {data.isError && <p className="text-[14px]" style={{ color: 'var(--danger)' }}>Could not load bookings. {(data.error)?.message}</p>}
+
+      <section aria-labelledby="pending-h" className="rounded-2xl p-4 flex flex-col gap-3" style={{ ...card, border: '2px solid var(--border-strong)' }}>
+        <div className="flex items-center justify-between">
+          <h3 id="pending-h" className="display font-bold text-lg" style={{ color: 'var(--accent)' }}>Pending confirmations</h3>
+          <span className="tabular-nums text-[15px] font-bold px-3 py-0.5 rounded-full" style={{ background: 'rgba(230,193,104,0.15)', color: 'var(--accent)' }}>{pending.length}</span>
+        </div>
+        <p className="text-[13px]" style={{ color: 'var(--muted)' }}>Payment is verified on Arc Testnet. These customers wait for your decision.</p>
+        {pending.length === 0 && !data.isLoading && <p className="text-[14px]" style={{ color: 'var(--subtle)' }}>Nothing waiting. New paid bookings appear here.</p>}
+        {pending.map(b => (
+          <div key={b.id} className="rounded-xl p-3 flex flex-col gap-3" style={{ background: 'rgba(14,42,32,0.55)', border: '1px solid var(--border)' }}>
+            <Details b={b} />
+            <div className="flex gap-2">
+              <Btn b={b} action="confirm" label="Confirm booking" primary />
+              <Btn b={b} action="decline" label="Decline booking" />
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section aria-labelledby="refund-h" className="flex flex-col gap-3">
+        <h3 id="refund-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>Refunds to process ({refunds.length})</h3>
+        {refunds.length === 0 && <p className="text-[14px]" style={{ color: 'var(--subtle)' }}>No refunds waiting.</p>}
+        {refunds.map(b => (
+          <div key={b.id} className="rounded-2xl p-4 flex flex-col gap-3" style={card}>
+            <Details b={b} />
+            {b.cancelReason && <p className="text-[12px]" style={{ color: 'var(--subtle)' }}>Reason: {b.cancelReason}</p>}
+            <MerchantRefund booking={b} shopWallet={shopWallet} onDone={() => void refresh()} />
+          </div>
+        ))}
+      </section>
+
+      <section aria-labelledby="conf-h" className="flex flex-col gap-3">
+        <h3 id="conf-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>Confirmed appointments ({confirmed.length})</h3>
+        {confirmed.length === 0 && <p className="text-[14px]" style={{ color: 'var(--subtle)' }}>None yet.</p>}
+        {confirmed.map(b => (
+          <div key={b.id} className="rounded-2xl p-4 flex flex-col gap-3" style={card}>
+            <Details b={b} />
+            <div className="flex gap-2">
+              {new Date(b.slotStart).getTime() <= data.dataUpdatedAt && <Btn b={b} action="complete" label="Mark completed" primary />}
+              <Btn b={b} action="cancel" label="Cancel and refund" />
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section aria-labelledby="hist-h" className="flex flex-col gap-3">
+        <h3 id="hist-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>History ({rest.length})</h3>
+        {rest.map(b => (
+          <div key={b.id} className="rounded-2xl p-4 flex flex-col gap-2" style={card}>
+            <Details b={b} />
+            {b.refund && (
+              <div className="text-[13px] rounded-xl p-2" style={{ background: 'rgba(90,173,122,0.1)', border: '1px solid rgba(90,173,122,0.3)' }}>
+                <p className="font-semibold" style={{ color: '#5aad7a' }}>Refunded {b.refund.amountUsdc} USDC to {b.refund.to.slice(0, 8)}…</p>
+                <a href={EXPLORER_TX + b.refund.txHash} target="_blank" rel="noopener noreferrer" className="mono break-all underline" style={{ color: 'var(--ink-2)' }}>{b.refund.txHash}</a>
+                <p style={{ color: 'var(--muted)' }}>By {b.refund.processedBy.slice(0, 8)}… · block time {formatIst(b.refund.at)} · recorded {formatIst(b.refund.recordedAt)}</p>
+              </div>
+            )}
+          </div>
+        ))}
+      </section>
+    </div>
+  )
+}

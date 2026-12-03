@@ -1,26 +1,22 @@
 /**
- * PaymentSheet — USDC payment flow with Transfer-log verification.
+ * PaymentSheet: USDC payment flow. The SERVER is the source of truth.
  *
- * Security rules:
- * 1. BARBER_ADDRESS from src/lib/merchant.ts (.env value, with a public-address fallback).
- * 2. Amount parsed via parseAmount() — no manual parseUnits.
- * 3. USDC contract from getUsdc() in @/onchain-facts — never hardcoded.
- * 4. "Payment Confirmed" only shown after:
- *    a) useWaitForTransactionReceipt returns isSuccess (receipt.status = 'success'), AND
- *    b) at least one Transfer log is verified: topic[1]=payer, topic[2]=merchant, data=amount.
- * 5. Chain verified before submit — switchChain if wrong, error shown.
- * 6. Timeout after 90 s — clear timeout card, never silent success.
- * 7. Zero-value and self-payment blocked at button level.
- * 8. No approve()/transferFrom() — direct transfer() only.
- * 9. No transaction on page load, connect, refresh, or test.
+ * 1. The booking (and its held slot) already exists on the server; the amount and the
+ *    recipient (payTo) come from it, not from this page.
+ * 2. The customer sends a direct ERC-20 transfer() of USDC on Arc Testnet.
+ * 3. Once the wallet reports a mined receipt, the server is asked to verify the
+ *    transaction and its USDC Transfer event itself.
+ * 4. "Payment verified" and the receipt downloads appear only when the server says Paid.
+ *    A verified payment does NOT mean the appointment is confirmed: the shop confirms
+ *    it separately and My Bookings shows that status.
+ * No approve()/transferFrom(), no transaction on page load, 90 s receipt timeout.
  */
 
-import { MERCHANT_ADDRESS } from '@/lib/merchant'
+import { verifyPayment, type BookingDto } from '@/lib/bookings'
 import { useLang } from '@/lib/langContext'
-import { useCallback, useState, useEffect } from 'react'
+import { useCallback, useState, useEffect, useRef } from 'react'
 import { useAccount, useWriteContract, useWaitForTransactionReceipt, useSwitchChain, useConfig } from 'wagmi'
-import { erc20Abi, parseAbiItem, decodeEventLog, parseUnits } from 'viem'
-import { createPublicClient, http } from 'viem'
+import { erc20Abi, parseUnits } from 'viem'
 import { AnimatePresence, motion } from 'framer-motion'
 import { X, Loader2, CheckCircle2, AlertCircle, ExternalLink, Clock, ShieldCheck } from 'lucide-react'
 import { TokenUSDC } from '@web3icons/react'
@@ -29,35 +25,15 @@ import { TokenUSDC } from '@web3icons/react'
 // Explorer: https://explorer.testnet.arc.io
 import type { CartItem, BookingFormData } from '@/types'
 import { ReceiptActions } from './ReceiptActions'
-import { receiptFromVerifiedPayment } from '@/lib/receipt'
+import { receiptFromBooking } from '@/lib/receipt'
 
 const ARC_TESTNET_CHAIN_ID = 5042002
 const USDC_ADDRESS = '0x3600000000000000000000000000000000000000' as const
 const USDC_DECIMALS = 6
-const ARC_CHAIN_NAME = 'Arc Testnet'
 const ARC_EXPLORER = 'https://explorer.testnet.arc.io'
 
 const POLL_INTERVAL_MS  = 1_000
 const POLL_RETRY_COUNT  = 90
-
-const BARBER_ADDRESS: string | undefined = MERCHANT_ADDRESS
-
-// Standalone Arc Testnet client for Transfer-log verification.
-// Always calls rpc.testnet.arc.io directly — CORS allows both Netlify domains.
-// The /rpc proxy is blocked by Netlify's auth wall (HTTP 401) and must not be used.
-const RPC_URL = 'https://rpc.testnet.arc.io'
-
-const arcClient = createPublicClient({
-  chain: {
-    id: ARC_TESTNET_CHAIN_ID,
-    name: ARC_CHAIN_NAME,
-    nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 },
-    rpcUrls: { default: { http: [RPC_URL] } },
-  },
-  transport: http(RPC_URL),
-})
-
-const TRANSFER_EVENT = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)')
 
 const springs = { sheet: { type: 'spring' as const, stiffness: 400, damping: 36 } }
 
@@ -65,9 +41,12 @@ interface Props {
   items: CartItem[]
   totalUsdc: string          // pre-computed string e.g. "45.00"
   bookingId?: string
+  /** wallet the server accepts payment to (comes with the held booking) */
+  payTo?: string
   bookingForm?: BookingFormData
-  onClose: () => void
-  onPaymentSuccess?: (txHash: string, txUrl: string, walletAddress: string, paidAtIso: string) => void
+  /** paymentSubmitted: a payment transaction was sent, so the held booking must stay */
+  onClose: (paymentSubmitted: boolean) => void
+  onPaymentSuccess?: (booking: BookingDto) => void
 }
 
 function parseOnchainError(error: unknown): string {
@@ -86,7 +65,8 @@ function parseOnchainError(error: unknown): string {
 
 type VerifyState = 'idle' | 'verifying' | 'verified' | 'failed'
 
-export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose, onPaymentSuccess }: Props) {
+export function PaymentSheet({ items, totalUsdc, bookingId, payTo, bookingForm, onClose, onPaymentSuccess }: Props) {
+  const BARBER_ADDRESS: string | undefined = payTo
   const { svcName } = useLang()
   const { address, isConnected, chainId } = useAccount()
   const wagmiConfig = useConfig()
@@ -96,7 +76,6 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
   const {
     isLoading: isConfirming,
     isSuccess: receiptSuccess,
-    data: receipt,
     fetchStatus: receiptFetchStatus,
   } = useWaitForTransactionReceipt({
     hash: txHash,
@@ -107,83 +86,49 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
 
   const [verifyState, setVerifyState] = useState<VerifyState>('idle')
   const [verifyError, setVerifyError] = useState<string | null>(null)
-  const [paidAtIso, setPaidAtIso] = useState<string | null>(null)
+  const [verifiedBooking, setVerifiedBooking] = useState<BookingDto | null>(null)
+  const verifyStartedFor = useRef<string | null>(null)
 
-  // Transfer-log verification — run once after receipt is confirmed.
+  // Server-side verification: run once per transaction, after the wallet reports it mined.
   useEffect(() => {
-    if (!receiptSuccess || !receipt || !txHash || !address || !BARBER_ADDRESS) return
-    if (verifyState !== 'idle') return
-
+    if (!receiptSuccess || !txHash || !bookingId) return
+    if (verifyStartedFor.current === txHash) return
+    verifyStartedFor.current = txHash
     setVerifyState('verifying')
     setVerifyError(null)
 
     void (async () => {
       try {
-        const txReceipt = await arcClient.getTransactionReceipt({ hash: txHash })
-        if (txReceipt.status !== 'success') {
-          setVerifyState('failed')
-          setVerifyError('Receipt status is not success.')
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const r = await verifyPayment(bookingId, txHash)
+          if (r.verification === 'pending') {
+            await new Promise(resolve => setTimeout(resolve, 2000))
+            continue
+          }
+          setVerifiedBooking(r.booking)
+          if (r.verification === 'slot_lost') {
+            setVerifyState('failed')
+            setVerifyError('Your payment was verified, but the slot was no longer free. A refund is pending: see My Bookings.')
+          } else {
+            setVerifyState('verified')
+            onPaymentSuccess?.(r.booking)
+          }
           return
         }
-
-        const expectedAmount = parseUnits(totalUsdc, USDC_DECIMALS)
-        const usdcAddr = USDC_ADDRESS.toLowerCase()
-
-        let transferVerified = false
-        for (const log of txReceipt.logs) {
-          if (log.address.toLowerCase() !== usdcAddr) continue
-          try {
-            const decoded = decodeEventLog({ abi: [TRANSFER_EVENT], data: log.data, topics: log.topics })
-            if (decoded.eventName !== 'Transfer') continue
-            const args = decoded.args as { from: string; to: string; value: bigint }
-            const fromMatch = args.from.toLowerCase()  === address.toLowerCase()
-            const toMatch   = args.to.toLowerCase()    === BARBER_ADDRESS.toLowerCase()
-            const amtMatch  = args.value               === expectedAmount
-            if (fromMatch && toMatch && amtMatch) {
-              transferVerified = true
-              break
-            }
-          } catch {
-            // non-Transfer log, skip
-          }
-        }
-
-        if (transferVerified) {
-          const verifiedAt = new Date().toISOString()
-          setPaidAtIso(verifiedAt)
-          setVerifyState('verified')
-          if (onPaymentSuccess && txHash && address) {
-            onPaymentSuccess(txHash, `${ARC_EXPLORER}/tx/${txHash}`, address, verifiedAt)
-          }
-        } else {
-          setVerifyState('failed')
-          setVerifyError('Transfer log not found or amount/recipient mismatch.')
-        }
+        setVerifyState('failed')
+        setVerifyError('The server cannot see this transaction yet. Your booking is kept: open My Bookings and tap Check payment in a moment.')
       } catch (e) {
         setVerifyState('failed')
         setVerifyError((e as { message?: string })?.message ?? 'Verification failed.')
       }
     })()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [receiptSuccess, receipt, txHash])
+  }, [receiptSuccess, txHash, bookingId])
 
   const timedOut = Boolean(txHash && !receiptSuccess && !isConfirming && receiptFetchStatus === 'idle')
   const isFullyConfirmed = receiptSuccess && verifyState === 'verified'
-  // Downloadable receipt exists only after the tx receipt AND the Transfer log were verified.
-  const paidReceipt = isFullyConfirmed
-    ? receiptFromVerifiedPayment({
-        verified: true,
-        reference: bookingId,
-        customerName: bookingForm?.customerName,
-        items,
-        appointmentDate: bookingForm?.appointmentDate,
-        appointmentTime: bookingForm?.appointmentTime,
-        totalUsdc,
-        txHash,
-        payerWallet: address,
-        paidAtIso: paidAtIso ?? undefined,
-      })
-    : null
+  // Downloadable receipt exists only after the server verified the payment (status Paid).
+  const paidReceipt = isFullyConfirmed && verifiedBooking ? receiptFromBooking(verifiedBooking) : null
 
   const wrongChain      = isConnected && chainId !== ARC_TESTNET_CHAIN_ID
   const barberOk        = Boolean(BARBER_ADDRESS?.startsWith('0x') && BARBER_ADDRESS.length === 42)
@@ -207,7 +152,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
     })
   }
 
-  const handleClose = () => { reset(); resetSwitch(); setVerifyState('idle'); setVerifyError(null); setPaidAtIso(null); onClose() }
+  const handleClose = () => { reset(); resetSwitch(); setVerifyState('idle'); setVerifyError(null); setVerifiedBooking(null); verifyStartedFor.current = null; onClose(Boolean(txHash)) }
   const txUrl = txHash ? `${ARC_EXPLORER}/tx/${txHash}` : null
 
   const ctaLabel = () => {
@@ -307,7 +252,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
                     {BARBER_ADDRESS!.slice(0,6)}...{BARBER_ADDRESS!.slice(-4)}
                   </p>
                 ) : (
-                  <p className="text-[13px] font-semibold" style={{ color: 'var(--danger)' }}>Address not configured</p>
+                  <p className="text-[13px] font-semibold" style={{ color: 'var(--danger)' }}>Unavailable</p>
                 )}
               </div>
 
@@ -324,7 +269,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
                   style={{ background:'rgba(224,107,107,0.08)', border:'1px solid rgba(224,107,107,0.3)' }}>
                   <AlertCircle className="size-4 shrink-0 mt-0.5" style={{ color:'var(--danger)' }} />
                   <p className="text-[13px]" style={{ color:'var(--danger)' }}>
-                    Set <span className="mono font-semibold">VITE_BARBER_WALLET_ADDRESS</span> in .env to enable payments.
+                    The payment address is unavailable. Close this and book again.
                   </p>
                 </div>
               )}
@@ -334,7 +279,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
                   style={{ background:'rgba(224,166,50,0.08)', border:'1px solid rgba(224,166,50,0.35)' }}>
                   <AlertCircle className="size-4 shrink-0 mt-0.5" style={{ color:'var(--accent)' }} />
                   <p className="text-[13px]" style={{ color:'var(--muted)' }}>
-                    Merchant address matches your wallet. Set a different address in <span className="mono font-semibold">VITE_BARBER_WALLET_ADDRESS</span>.
+                    The shop wallet is the same as your wallet. Connect a different wallet to pay.
                   </p>
                 </div>
               )}
@@ -373,7 +318,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
                 <div className="rounded-2xl px-4 py-3 mb-4 flex items-center gap-3"
                   style={{ background:'rgba(230,193,104,0.07)', border:'1px solid var(--border)' }}>
                   <Loader2 className="size-4 shrink-0 animate-spin" style={{ color:'var(--accent)' }} />
-                  <p className="text-[13px]" style={{ color:'var(--muted)' }}>Verifying Transfer log on-chain…</p>
+                  <p className="text-[13px]" style={{ color:'var(--muted)' }}>Verifying your payment on Arc Testnet…</p>
                 </div>
               )}
 
@@ -383,7 +328,7 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
                   style={{ background:'rgba(224,107,107,0.08)', border:'1px solid rgba(224,107,107,0.3)' }}>
                   <AlertCircle className="size-4 shrink-0 mt-0.5" style={{ color:'var(--danger)' }} />
                   <div>
-                    <p className="text-[13px] font-semibold mb-1" style={{ color:'var(--danger)' }}>Transfer verification failed</p>
+                    <p className="text-[13px] font-semibold mb-1" style={{ color:'var(--danger)' }}>Payment not verified</p>
                     <p className="text-[13px]" style={{ color:'var(--muted)' }}>{verifyError}</p>
                     {txUrl && (
                       <a href={txUrl} target="_blank" rel="noopener noreferrer"
@@ -404,9 +349,9 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
                   <div className="flex items-start gap-3 mb-3">
                     <ShieldCheck className="size-5 shrink-0 mt-0.5" style={{ color:'var(--success)' }} />
                     <div>
-                      <p className="text-[15px] font-semibold mb-1" style={{ color:'var(--success)' }}>Payment Confirmed</p>
+                      <p className="text-[15px] font-semibold mb-1" style={{ color:'var(--success)' }}>Payment verified</p>
                       <p className="text-[13px] mb-1" style={{ color:'var(--muted)' }}>
-                        Receipt verified · Transfer log confirmed · ${totalUsdc} USDC to merchant
+                        Transaction and USDC Transfer checked by the server · ${totalUsdc} USDC paid
                       </p>
                       <a href={txUrl} target="_blank" rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-[13px]" style={{ color:'var(--accent)' }}>
@@ -431,8 +376,12 @@ export function PaymentSheet({ items, totalUsdc, bookingId, bookingForm, onClose
                         <span className="text-[13px]" style={{ color:'var(--muted)' }}>Time</span>
                         <span className="text-[13px] font-semibold" style={{ color:'var(--ink)' }}>{bookingForm.appointmentTime}</span>
                       </div>
+                      <div className="flex justify-between">
+                        <span className="text-[13px]" style={{ color:'var(--muted)' }}>Appointment</span>
+                        <span className="text-[13px] font-semibold" style={{ color:'var(--accent)' }}>Awaiting shop confirmation</span>
+                      </div>
                       <p className="text-[13px] mt-1.5 leading-relaxed" style={{ color:'var(--subtle)' }}>
-                        ⚠ Saved on this device only. Not a confirmed appointment — contact the salon to confirm.
+                        Payment verified does not mean confirmed. The shop will confirm or decline your appointment. Check My Bookings for the status.
                       </p>
                     </div>
                   )}

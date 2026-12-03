@@ -44,5 +44,7 @@ export default defineConfig({
   server: {
     allowedHosts: true,
     cors: true,
+    // The booking API (server/) runs separately: bun run server. /api reaches it through this proxy.
+    proxy: { '/api': { target: 'http://localhost:3001', changeOrigin: false } },
   },
 })

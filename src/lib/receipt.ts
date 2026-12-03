@@ -1,15 +1,16 @@
 /**
  * receipt.ts: data for a downloadable NaiKiDukaan payment receipt.
  *
- * A receipt can only be built from a VERIFIED payment: either the live result of
- * the payment sheet (after the transaction receipt and the USDC Transfer log were
- * both checked) or a booking stored with status "paid" (which the app sets only
- * after that same check). Anything else returns null, so pending and failed
- * bookings can never produce a paid receipt. Nothing here is mocked: every field
- * is copied from the booking / verified transaction.
+ * A receipt can only be built from a booking whose payment the SERVER has verified
+ * on Arc Testnet (payment status "Paid"). Pending, failed, refund-pending and
+ * refunded payments never produce a paid receipt. Nothing here is mocked: every
+ * field is copied from the booking the server returned.
+ *
+ * Payment verified is not the same as appointment confirmed: the receipt prints the
+ * real booking status (awaiting shop confirmation, confirmed or completed) separately.
  */
-import type { CartItem } from '@/types'
-import type { Booking } from '@/lib/bookings'
+import type { BookingDto } from '@/shared/types'
+import { instantToIst } from '@/shared/schedule'
 
 export const ARC_EXPLORER = 'https://explorer.testnet.arc.io'
 
@@ -20,12 +21,14 @@ export interface ReceiptLine {
   lineUsdc: string
 }
 
+export type ReceiptBookingStatus = 'awaiting_confirmation' | 'confirmed' | 'completed'
+
 export interface ReceiptData {
   /** booking reference, e.g. BK-LX2K9-AB3F */
   reference: string
   customerName: string
   items: ReceiptLine[]
-  /** as entered at checkout, "YYYY-MM-DD" and "HH:MM" */
+  /** India time, "YYYY-MM-DD" and "HH:MM" */
   appointmentDate: string
   appointmentTime: string
   /** total in USDC, e.g. "0.80" */
@@ -33,96 +36,37 @@ export interface ReceiptData {
   txHash: string
   explorerUrl: string
   payerWallet: string
-  /** ISO time the payment was verified */
+  /** ISO time of the verified payment (block time) */
   paidAtIso: string
+  /** the shop's decision, kept separate from payment verification */
+  bookingStatus: ReceiptBookingStatus
 }
 
 const HASH_RE = /^0x[0-9a-fA-F]{64}$/
 const ADDR_RE = /^0x[0-9a-fA-F]{40}$/
-const AMOUNT_RE = /^\d+(\.\d{1,2})?$/
 
-const lineTotal = (price: string, qty: number) => (Math.round(parseFloat(price) * 100) * qty / 100).toFixed(2)
-
-interface Source {
-  reference?: string
-  customerName: string
-  items: CartItem[]
-  appointmentDate: string
-  appointmentTime: string
-  totalUsdc: string
-  txHash?: string
-  payerWallet?: string
-  paidAtIso?: string
-  /** service name resolver (defaults to the English catalogue name) */
-  nameOf?: (item: CartItem) => string
-}
-
-function build(s: Source): ReceiptData | null {
-  const { reference, txHash, payerWallet, paidAtIso } = s
-  if (!reference || !txHash || !payerWallet || !paidAtIso) return null
-  if (!HASH_RE.test(txHash) || !ADDR_RE.test(payerWallet)) return null
-  if (Number.isNaN(Date.parse(paidAtIso))) return null
-  if (!AMOUNT_RE.test(s.totalUsdc) || parseFloat(s.totalUsdc) <= 0) return null
-  if (!s.customerName.trim() || s.items.length === 0) return null
+/** Receipt for a booking. Only a booking with a server-verified payment qualifies. */
+export function receiptFromBooking(b: BookingDto): ReceiptData | null {
+  if (b.paymentStatus !== 'paid') return null
+  if (b.bookingStatus !== 'awaiting_confirmation' && b.bookingStatus !== 'confirmed' && b.bookingStatus !== 'completed') return null
+  const { paymentTxHash, payerWallet, paidAt } = b
+  if (!paymentTxHash || !payerWallet || !paidAt) return null
+  if (!HASH_RE.test(paymentTxHash) || !ADDR_RE.test(payerWallet) || Number.isNaN(Date.parse(paidAt))) return null
+  if (!b.customerName.trim() || b.items.length === 0) return null
+  const ist = instantToIst(new Date(b.slotStart))
   return {
-    reference,
-    customerName: s.customerName.trim(),
-    items: s.items.map(i => ({
-      name: (s.nameOf ? s.nameOf(i) : i.service.name),
-      qty: i.qty,
-      lineUsdc: lineTotal(i.service.price, i.qty),
-    })),
-    appointmentDate: s.appointmentDate,
-    appointmentTime: s.appointmentTime,
-    totalUsdc: s.totalUsdc,
-    txHash,
-    explorerUrl: `${ARC_EXPLORER}/tx/${txHash}`,
-    payerWallet,
-    paidAtIso,
-  }
-}
-
-/** Receipt for a stored booking. Only a booking marked "paid" qualifies. */
-export function receiptFromBooking(b: Booking): ReceiptData | null {
-  if (b.status !== 'paid') return null
-  return build({
     reference: b.id,
-    customerName: b.customerName,
-    items: b.items,
-    appointmentDate: b.appointmentDate,
-    appointmentTime: b.appointmentTime,
+    customerName: b.customerName.trim(),
+    items: b.items.map(i => ({ name: i.name, qty: i.qty, lineUsdc: i.lineUsdc })),
+    appointmentDate: ist.date,
+    appointmentTime: ist.time,
     totalUsdc: b.totalUsdc,
-    txHash: b.txHash,
-    payerWallet: b.walletAddress,
-    paidAtIso: b.paidAt,
-  })
-}
-
-/** Receipt right after the payment sheet verified the receipt AND the Transfer log. */
-export function receiptFromVerifiedPayment(p: {
-  verified: boolean
-  reference?: string
-  customerName?: string
-  items: CartItem[]
-  appointmentDate?: string
-  appointmentTime?: string
-  totalUsdc: string
-  txHash?: string
-  payerWallet?: string
-  paidAtIso?: string
-}): ReceiptData | null {
-  if (!p.verified || !p.customerName || !p.appointmentDate || !p.appointmentTime) return null
-  return build({
-    reference: p.reference,
-    customerName: p.customerName,
-    items: p.items,
-    appointmentDate: p.appointmentDate,
-    appointmentTime: p.appointmentTime,
-    totalUsdc: p.totalUsdc,
-    txHash: p.txHash,
-    payerWallet: p.payerWallet,
-    paidAtIso: p.paidAtIso,
-  })
+    txHash: paymentTxHash,
+    explorerUrl: `${ARC_EXPLORER}/tx/${paymentTxHash}`,
+    payerWallet,
+    paidAtIso: paidAt,
+    bookingStatus: b.bookingStatus,
+  }
 }
 
 /** "2026-10-28" + "14:30" -> "28 Oct 2026, 14:30" (no time-zone conversion: shown as entered). */

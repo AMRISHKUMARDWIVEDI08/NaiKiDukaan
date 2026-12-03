@@ -1,11 +1,14 @@
 /**
  * ProfileScreen — Wallet connection status, balance, and session info.
- * No login/accounts. Shows connected wallet details from wagmi.
+ * Shows connected wallet details from wagmi and the booking sign-in (wallet signature)
+ * that links bookings to this wallet on the server.
  */
 import { useLang } from '@/lib/langContext'
 import { useAccount, useChainId } from 'wagmi'
 import { AppKitButton, useDisconnect } from '@reown/appkit/react'
 import { BalanceCard } from './BalanceCard'
+import { toast } from 'sonner'
+import { useSession } from '@/lib/session'
 
 const ARC_TESTNET_CHAIN_ID = 5042002
 
@@ -23,6 +26,7 @@ export function ProfileScreen({ onTabChange }: Props) {
   const chainId = useChainId()
   const onArc = chainId === ARC_TESTNET_CHAIN_ID
   const { disconnect } = useDisconnect()
+  const session = useSession()
 
   return (
     <div className="flex flex-col app-container app-narrow px-4 pt-6 pb-28 gap-5">
@@ -46,6 +50,55 @@ export function ProfileScreen({ onTabChange }: Props) {
 
       {/* Balance card */}
       <BalanceCard />
+
+      {/* Booking account: wallet signature sign-in, merchant dashboard for the owner */}
+      {isConnected && (
+        <div
+          className="rounded-2xl px-4 py-4 flex flex-col gap-3"
+          style={{ background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-raised)' }}
+        >
+          <p className="text-[13px] font-bold uppercase tracking-widest" style={{ color: 'var(--muted)' }}>Booking account</p>
+          {session.signedIn ? (
+            <>
+              <p className="text-[14px]" style={{ color: 'var(--ink-2)' }}>
+                Signed in with this wallet. Your bookings are saved on the server and show on any device you sign in on.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {session.isMerchant && (
+                  <button
+                    onClick={() => onTabChange('merchant')}
+                    className="rounded-xl px-4 text-[14px] font-bold"
+                    style={{ minHeight: '44px', background: 'var(--platinum-gradient)', color: '#06130E' }}
+                  >
+                    Merchant dashboard
+                  </button>
+                )}
+                <button
+                  onClick={() => void session.signOut()}
+                  className="rounded-xl px-4 text-[14px] font-semibold"
+                  style={{ minHeight: '44px', background: 'var(--surface-strong)', border: '1px solid var(--border)', color: 'var(--muted)' }}
+                >
+                  Sign out
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-[14px]" style={{ color: 'var(--muted)' }}>
+                Sign in to see your bookings on any device. You sign one free message; no funds move and no private key is shared.
+              </p>
+              <button
+                onClick={() => void session.signIn().catch(e => toast.error(/rejected|denied/i.test(String((e as Error)?.message)) ? 'Sign-in was cancelled in your wallet.' : ((e as Error)?.message ?? 'Sign-in failed.')))}
+                disabled={session.signingIn}
+                className="self-start rounded-xl px-4 text-[14px] font-bold disabled:opacity-60"
+                style={{ minHeight: '44px', background: 'var(--platinum-gradient)', color: '#06130E' }}
+              >
+                {session.signingIn ? 'Waiting for wallet…' : 'Sign in with wallet'}
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Connection details */}
       {isConnected && address ? (

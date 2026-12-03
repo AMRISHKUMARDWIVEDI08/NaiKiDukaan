@@ -279,25 +279,32 @@ function paint(ctx: CanvasRenderingContext2D, r: ReceiptData, draw: boolean, lin
   rule(y)
   y += 28
 
-  // Appointment status: kept separate from payment verification
+  // Appointment status: kept separate from payment verification and taken from the real booking status
+  const statusTitle =
+    r.bookingStatus === 'confirmed'
+      ? 'Appointment: confirmed by the shop'
+      : r.bookingStatus === 'completed'
+        ? 'Appointment: completed'
+        : 'Appointment: awaiting shop confirmation'
+  const statusNote =
+    r.bookingStatus === 'awaiting_confirmation'
+      ? 'This receipt proves payment only. Your appointment is not confirmed until the shop confirms it.'
+      : 'Payment was verified separately. The shop has confirmed this appointment.'
+  const confirmed = r.bookingStatus !== 'awaiting_confirmation'
   const boxPad = 22
   ctx.font = `400 20px ${SANS}`
-  const note = wrapWords(
-    ctx,
-    'This receipt proves payment only. Your appointment is not confirmed until the shop confirms it.',
-    CW - boxPad * 2,
-  )
+  const note = wrapWords(ctx, statusNote, CW - boxPad * 2)
   const boxH = boxPad + 26 + 10 + note.length * 28 + boxPad - 6
   if (draw) {
     roundRect(ctx, M, y, CW, boxH, 16)
-    ctx.fillStyle = C.amberBg
+    ctx.fillStyle = confirmed ? C.greenBg : C.amberBg
     ctx.fill()
     ctx.lineWidth = 2
-    ctx.strokeStyle = '#E8C766'
+    ctx.strokeStyle = confirmed ? C.green : '#E8C766'
     ctx.stroke()
   }
   let by = y + boxPad + 20
-  text('Appointment: awaiting shop confirmation', M + boxPad, by, `700 21px ${SANS}`, C.amber)
+  text(statusTitle, M + boxPad, by, `700 21px ${SANS}`, confirmed ? C.green : C.amber)
   by += 10
   for (const l of note) {
     by += 28

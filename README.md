@@ -18,7 +18,7 @@ Built with [Arc Studio](https://studio.arc.io)
 
 ## What it is
 
-NaiKiDukaan is a mobile-first web app for a barber shop. Customers browse the shop's services, add them to a cart, choose an appointment date and time, and pay with USDC from their own wallet. The shop owner can watch the shop wallet and a small treasury contract on a Treasury tab.
+NaiKiDukaan is a mobile-first web app for a barber shop. Customers browse the shop's services, pick a free time slot (India time), and pay with USDC from their own wallet. The shop owner confirms or declines each paid booking in a private dashboard and can refund declined bookings.
 
 Live site: <https://naikidukaan.vercel.app/>
 
@@ -26,43 +26,43 @@ Live site: <https://naikidukaan.vercel.app/>
 
 - Customers pay straight into your shop wallet. The app never holds customer funds.
 - The shop wallet is set in one place (`VITE_BARBER_WALLET_ADDRESS`, see [Environment variables](#environment-variables)). It is a public address, never a private key.
+- Sign in with the shop wallet and open **Profile > Merchant dashboard**. The **Pending confirmations** list shows each paid booking with the customer, services, appointment time, amount, payer wallet and verified transaction hash, with **Confirm booking** and **Decline booking** buttons.
+- A declined or cancelled paid booking moves to **Refunds to process**. See [Refunds](#refunds).
 - The **Treasury** tab shows live USDC balances and transfer history for the shop wallet and the treasury contract, read from public Arc Testnet data.
 - The home page has a "Scan and Pay" QR card showing the shop wallet. Payments made by scanning are plain wallet transfers. They are **not** linked to a booking.
-- Bookings are **not** sent to the shop. There is no merchant dashboard or confirmation step yet (see [Current limitations](#current-limitations)).
+- Shop hours are a default (10:00 to 20:00 India time, 30-minute slots, one booking per slot). Please confirm or change them in `src/shared/schedule.ts`.
 
 ## Features
 
 - **14 services** in three groups (core, desi and combos), each with its own artwork, price in USDC and description.
-- **Cart and booking form:** customer name, appointment date and time.
-- **USDC payment on Arc Testnet** with a direct ERC-20 `transfer()` to the shop wallet. A payment is shown as confirmed only after the transaction receipt succeeds and a matching USDC `Transfer` log (payer, shop wallet, amount) is found.
-- **My Bookings** screen with a booking reference and a payment receipt link for verified payments.
-- **Downloadable receipts:** after a payment is verified, the success screen and each paid booking offer "Download PDF" and "Save as JPEG". The receipt shows the booking reference, customer, services, appointment, amount in USDC, "Payment verified", Arc Testnet, the full transaction hash with an Arc Explorer link, and the payment time (India time). Pending and failed bookings get no receipt. A receipt proves payment only; it says the appointment is awaiting shop confirmation.
+- **Private customer accounts:** the customer signs in with their wallet (one free message signature, no funds, no private key). Bookings are stored on the server and linked to that wallet, so they show on any device and never show another customer's records.
+- **Free slots only:** the customer picks a date and a time from slots that are actually available, in India time (Asia/Kolkata). A slot is held for 15 minutes while the customer pays and cannot be double booked, even by simultaneous requests.
+- **USDC payment on Arc Testnet** with a direct ERC-20 `transfer()` to the shop wallet. The **server** reads the transaction on Arc Testnet and checks the USDC Transfer (right token, sender, recipient and exact amount) before a booking counts as paid.
+- **Two separate statuses:** booking status (Awaiting payment, Awaiting shop confirmation, Confirmed, Declined, Cancelled, Completed) and payment status (Pending, Paid, Refund pending, Refunded, Failed).
+- **Shop confirmation:** a paid booking stays "Awaiting shop confirmation" until the shop confirms or declines it. Confirming keeps the slot reserved. Declining releases the slot and sets the payment to Refund pending.
+- **Notifications:** customers see in-app updates in My Bookings when payment is verified and when the shop confirms, declines or refunds. My Bookings refreshes on its own every few seconds.
+- **Downloadable receipts:** after payment is verified, the success screen and each paid booking offer "Download PDF" and "Save as JPEG". The receipt shows the booking reference, customer, services, appointment, amount in USDC, "Payment verified", Arc Testnet, the full transaction hash with an Arc Explorer link, and the payment time. It also states the appointment status separately: payment verified does not mean the shop has confirmed the appointment. Pending, failed and refunded payments get no paid receipt.
 - **Treasury** screen with live balances, transfer history and charts.
-- **Six languages:** English, Hindi, Punjabi, Bengali, Tamil and Telugu.
+- **Six languages** for the main screens: English, Hindi, Punjabi, Bengali, Tamil and Telugu. The booking, merchant and receipt screens are English only.
 - **Background music** with an ON/OFF button (your choice is remembered in the browser) and a separate volume knob.
 - **Wallets:** Brave Wallet and other browser wallets, plus WalletConnect wallets through Reown AppKit.
 
-## How bookings and payments work today
+## How bookings, payments and refunds work
 
-1. The customer connects a wallet and the app asks it to use Arc Testnet.
-2. The customer builds a cart and enters a name, date and time.
-3. A booking record is created in **this browser's `localStorage`** with the status `pending`.
-4. The customer confirms a USDC transfer in their wallet.
-5. After the receipt and `Transfer` log are verified in the browser, the booking becomes `paid`. If the payment fails or the sheet is closed before verification, the booking becomes `failed`.
+1. The customer connects a wallet and signs in (a free message signature). The server issues a one-time code, checks the signature, and sets a sign-in cookie.
+2. The customer picks services, a date and a free slot. The server prices the booking from its own service list, ignores any price sent by the browser, and holds the slot for 15 minutes.
+3. The customer sends the USDC payment from their wallet. The server then reads the transaction on Arc Testnet and marks the booking **Paid** only if it contains a matching USDC transfer from the customer's wallet to the shop wallet. The booking becomes **Awaiting shop confirmation**. A transaction hash can be used for only one booking.
+4. The owner confirms (**Confirmed**) or declines (**Declined**, payment **Refund pending**, slot released). Only the owner wallet can do this: the server checks a server-side owner list on every request.
+5. If an unpaid hold times out, the slot is freed. If the payment then arrives and the slot is still free, the booking is restored. If someone else took the slot, the booking is cancelled and the payment is marked **Refund pending**, so the customer's money is never ignored.
 
-Booking statuses that exist in the code: `pending`, `paid`, `failed`.
+### Refunds
 
-### Not implemented yet
+The payment contract flow sends USDC straight to the shop wallet and has no refund logic. **Funds cannot be reversed automatically.** A refund is a normal USDC transfer from the shop wallet to the customer's verified payer wallet:
 
-These are **planned or not built**. Do not rely on them:
-
-- A backend or database for bookings.
-- Customer accounts or sign-in. Bookings are not tied to an authenticated user.
-- Viewing bookings across devices.
-- Slot availability or protection against double booking.
-- A merchant dashboard, "Pending confirmations" list, or confirm and decline actions.
-- Statuses such as "Awaiting shop confirmation", "Confirmed" or "Declined".
-- Refunds, in the app or through the smart contract.
+- On a declined or cancelled paid booking the owner taps **Process refund**. The dashboard shows the verified payer wallet, amount, token (USDC) and network (Arc Testnet).
+- If the shop wallet is connected, the owner can send the refund from the website, or send it from any wallet app and paste the transaction hash.
+- The server reads the refund transaction on Arc Testnet. It must have succeeded, be a USDC transfer of exactly the paid amount to the customer's payer wallet, come from the shop wallet, and be newer than the payment. Until then the booking stays **Refund pending**. Only after that check does it become **Refunded**, with who processed it, when, the amount and the transaction hash recorded.
+- No private key is ever requested or stored.
 
 ## Tech stack
 
@@ -70,6 +70,7 @@ These are **planned or not built**. Do not rely on them:
 - Tailwind CSS, Framer Motion, Lucide icons
 - wagmi v2, viem v2, TanStack Query
 - Reown AppKit (with the wagmi adapter) for wallet connection, plus ConnectKit
+- Booking backend: serverless API functions (`api/` and `server/`, TypeScript) on Vercel, Postgres database (Supabase) with row level security, wallet sign-in with Sign-In with Ethereum (EIP-4361)
 - Sonner for toasts, `qrcode` for the QR card
 - Solidity 0.8.28 and OpenZeppelin Contracts 5.1.0 for the treasury contract
 - Bun for package management and scripts
@@ -81,38 +82,36 @@ These are **planned or not built**. Do not rely on them:
 ├── src/
 │   ├── App.tsx                 App shell and tab routing
 │   ├── config.ts               Reown AppKit and wagmi setup, Arc Testnet chain
-│   ├── components/             Screens and UI (Home, Services, Cart,
-│   │                           PaymentSheet, Bookings, Treasury, Header, ...)
+│   ├── components/             Screens and UI (Home, Services, Cart, PaymentSheet,
+│   │                           Bookings, Merchant dashboard, Treasury, Header, ...)
 │   ├── data/services.ts        The 14 services and USDC prices
-│   └── lib/
-│       ├── bookings.ts         Booking storage (browser localStorage)
-│       ├── merchant.ts         Shop wallet address
-│       ├── treasury.ts         Treasury reads (balances, transfers)
-│       ├── bgAudio.ts          Background music player
-│       └── i18n.ts             Translations
-├── public/
-│   ├── images/                 Banner and service artwork
-│   └── audio/                  Background music file
-├── contracts/
-│   ├── NaiKiDukaanTreasury.sol Treasury contract source
-│   ├── contract-metadata/      Arc Studio deployment record
-│   └── script/                 CREATE2 factory and deploy script (templates)
-├── scripts/                    Deploy helper scripts from Arc Studio
-├── docs/DEPLOYMENT.md          Hosting and contract deployment notes
-├── foundry.toml                Local Solidity compile settings
-└── netlify.toml                Netlify settings (not used by the live site)
+│   ├── shared/                 Code shared with the server: shop hours and India
+│   │                           time helpers, API types, sign-in message
+│   └── lib/                    API client, wallet session, receipts, music, i18n
+├── api/[...path].ts            Vercel serverless entry for every /api request
+├── server/                     Booking API: sign-in, slots, bookings, payment and
+│                               refund verification on Arc Testnet, merchant actions
+├── supabase/migrations/        Database schema with row level security
+├── scripts/                    migrate.ts, API integration test, Arc Studio deploy helpers
+├── public/                     Banner, service artwork, audio
+├── contracts/                  Treasury contract source and Arc Studio deployment record
+├── docs/DEPLOYMENT.md          Hosting, database and contract deployment notes
+└── foundry.toml                Local Solidity compile settings
 ```
 
 ## Getting started
 
-You need [Bun](https://bun.sh) (the repo pins `1.3.14` in `.bun-version`).
+You need [Bun](https://bun.sh) (the repo pins `1.3.14` in `.bun-version`) and a Postgres database (a free Supabase project works, or a local Postgres).
 
 ```bash
 bun install
-bun run dev
+cp .env.example .env     # then fill in DATABASE_URL and SESSION_SECRET
+bun run db:migrate       # creates the booking tables
+bun run server           # booking API on http://localhost:3001
+bun run dev              # website; /api is proxied to the API server
 ```
 
-Open the local address Vite prints. Connect a wallet that is on Arc Testnet and has test USDC.
+Open the address Vite prints. Connect a wallet that is on Arc Testnet and has test USDC, then sign in to book.
 
 Other commands:
 
@@ -120,7 +119,10 @@ Other commands:
 bun run build       # production build into dist/
 bun run typecheck   # TypeScript check
 bun run lint        # oxlint
+bun run test:api    # booking API integration test (local database only; no real payments)
 ```
+
+`bun run test:api` empties the booking tables of the database in `DATABASE_URL`, so it refuses to run unless that database is on `localhost`/`127.0.0.1`. It uses throw-away wallet keys and a stand-in for the chain, so it never sends a real payment or refund.
 
 The `check` script runs `scripts/check.sh`, which is not part of this repository, so use `lint` and `typecheck` above instead.
 
@@ -129,7 +131,6 @@ The `check` script runs `scripts/check.sh`, which is not part of this repository
 Foundry (`forge`) is only needed if you want to compile the contract yourself.
 
 ```bash
-bun install
 forge build --skip script
 ```
 
@@ -137,22 +138,29 @@ forge build --skip script
 
 ## Environment variables
 
-Create a `.env` file in the project root. Every value the web app reads is **public**, because Vite ships it to the browser. Never put a seed phrase, private key or API secret in a `VITE_` variable.
+Names only, never values. `.env` is gitignored: do not commit it. See `.env.example`.
 
-All of these are optional, because the code has built-in fallbacks:
+**Booking backend (server only, set in the Vercel project or your `.env`; never prefix with `VITE_`)**
 
-- `VITE_BARBER_WALLET_ADDRESS`: the shop wallet that receives USDC payments and appears on the QR card. If it is missing or invalid, the app falls back to the address in `src/lib/merchant.ts`.
-- `VITE_TREASURY_CONTRACT_ADDRESS`: the treasury contract shown on the Treasury tab. Falls back to the address in `src/lib/treasury.ts`.
-- `VITE_REOWN_PROJECT_ID`: your Reown (WalletConnect) project id for wallet connection. `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is accepted as an alternative. A default project id is built in. Use your own id for your own deployment, and allow your site's domain in the Reown dashboard.
+- `DATABASE_URL` (required): Postgres connection string. On Supabase use the pooled connection string from Project settings > Database. It gives full database access, so keep it private.
+- `SESSION_SECRET` (required): random string of 32+ characters that signs sign-in cookies.
+- `MERCHANT_WALLET_ADDRESS` (optional): the wallet customers pay. Defaults to `VITE_BARBER_WALLET_ADDRESS`, then to the shop wallet in the repository.
+- `MERCHANT_OWNER_ADDRESSES` (optional): comma-separated wallets allowed to use the merchant dashboard. Defaults to the merchant wallet.
+- `ARC_RPC_URL` (optional): Arc Testnet RPC the server reads transactions from. Defaults to the public Arc Testnet RPC.
+- `ALLOWED_ORIGINS` (optional): comma-separated site origins allowed to sign in, for example `https://naikidukaan.vercel.app`.
 
-Used only by the deploy scripts in `scripts/` (not by the website):
+**Website (public values; Vite ships these to the browser, all optional because the code has fallbacks)**
 
-- `DEPLOYER_PRIVATE_KEY`: only for the `--signer private-key` mode of `bun run compass:deploy`. Keep it in a local `.env` that is never committed.
-- Circle API credentials: the Circle-based deploy scripts read them from `.env`. See the comments at the top of each script for the exact names.
+- `VITE_BARBER_WALLET_ADDRESS`: the shop wallet that receives USDC payments and appears on the QR card.
+- `VITE_TREASURY_CONTRACT_ADDRESS`: the treasury contract shown on the Treasury tab.
+- `VITE_REOWN_PROJECT_ID`: your Reown (WalletConnect) project id. `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is accepted as an alternative. Allow your site's domain in the Reown dashboard.
+
+**Deploy scripts only (not used by the website)**
+
+- `DEPLOYER_PRIVATE_KEY`: only for the `--signer private-key` mode of `bun run compass:deploy`. Keep it in a local `.env`.
+- Circle API credentials for the Circle-based deploy scripts: see the comments at the top of each script.
 
 Provisioned by Arc Studio and **optional outside it**: `RPC_PROXY_BASE_URL`, `RPC_PROXY_TOKEN`, `RPC_PROXY_CHAINS`.
-
-`.env` is gitignored. Do not commit it.
 
 ## Smart contract
 
@@ -171,13 +179,15 @@ The address and transaction above come from the Arc Studio deployment record in 
 
 ## Current limitations
 
-- Booking data lives in the customer's browser only. Clearing site data or switching device loses it. The screen filters by the connected wallet, but the records are stored unprotected in the browser, so they are not private.
-- No backend, accounts, slot checking, merchant confirmation or refunds (see [Not implemented yet](#not-implemented-yet)).
-- The app and contract run on **Arc Testnet only**. Nothing here has been prepared or reviewed for mainnet.
-- The contract has had no independent audit and has no automated tests in this repository.
-- The contract is not verified on Blockscout yet.
-- Appointment date and time are plain text values. The app does not convert or check them against shop hours or time zones.
-- Service descriptions and some detailed copy are English only.
+- **Setup needed:** bookings need a Postgres database and the two required server variables. Without them the site loads but booking, sign-in and the dashboard do not work.
+- **Shop hours are a default** (10:00 to 20:00 IST, 30-minute slots, one booking at a time). The owner should confirm them.
+- **Old bookings:** bookings saved by earlier versions in a browser's local storage are not read and are not moved to the server, because their owner cannot be verified.
+- **Refunds are manual transfers** from the shop wallet (see [Refunds](#refunds)). Funds cannot be reversed automatically, and there is no automatic cancellation policy: a customer can release an unpaid hold, but only the shop cancels a paid booking.
+- **Notifications are in-app only** (My Bookings). There is no email or SMS.
+- **Testnet only:** the app and contract run on Arc Testnet. Nothing here has been prepared or reviewed for mainnet.
+- The contract has had no independent audit and has no automated tests in this repository. It is not verified on Blockscout yet.
+- The booking server has an integration test (`bun run test:api`) but no independent security review.
+- The booking, merchant and receipt screens are English only.
 
 ## Credits
 

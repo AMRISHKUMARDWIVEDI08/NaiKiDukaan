@@ -1,0 +1,234 @@
+/* oxlint-disable */
+/**
+ * Integration test for the booking API against a LOCAL Postgres (refuses to run on any
+ * other host, because it empties the booking tables). The chain is replaced by a test
+ * double that applies the same sender / recipient / amount comparison the real one does,
+ * so no real payment or refund is ever made. Wallets are throw-away keys made in memory.
+ * Run: bun run test:api
+ */
+import assert from 'node:assert/strict'
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
+import { verifyMessage } from 'viem'
+import { createApp } from '../server/app.js'
+import type { ChainPort, TransferCheck, TransferQuery } from '../server/chain.js'
+import { loadConfig } from '../server/config.js'
+import { createSql, type Deps } from '../server/deps.js'
+import { addIstDays, istToday, istToInstant } from '../src/shared/schedule.js'
+import { buildSignInMessage } from '../src/shared/siwe.js'
+
+const dbUrl = process.env.DATABASE_URL ?? ''
+if (!/@(127\.0\.0\.1|localhost)[:/]/.test(dbUrl)) {
+  console.error('Refusing to run: DATABASE_URL must point at a local database for this test.')
+  process.exit(1)
+}
+
+const ORIGIN = 'https://shop.example'
+const merchant = privateKeyToAccount(generatePrivateKey())
+const alice = privateKeyToAccount(generatePrivateKey())
+const bob = privateKeyToAccount(generatePrivateKey())
+const stranger = privateKeyToAccount(generatePrivateKey())
+
+// Fake Arc Testnet: tx hash -> what that transaction really transferred.
+interface FakeTx { from: string; to: string; units: bigint; txFrom: string; block: bigint; reverted?: boolean }
+const chainTxs = new Map<string, FakeTx>()
+const fakeChain: ChainPort = {
+  async verifyTransfer(q: TransferQuery): Promise<TransferCheck> {
+    const tx = chainTxs.get(q.hash)
+    if (!tx) return { status: 'pending' }
+    if (tx.reverted) return { status: 'invalid', reason: 'The transaction failed on Arc Testnet.' }
+    if (!q.fromAnyOf.includes(tx.from) || tx.to !== q.to || tx.units !== q.units) {
+      return { status: 'invalid', reason: 'No matching USDC Transfer (right token, sender, recipient and exact amount) in this transaction.' }
+    }
+    if (q.txFromAnyOf && !q.txFromAnyOf.includes(tx.txFrom)) return { status: 'invalid', reason: 'The transaction was not sent from the shop wallet.' }
+    return { status: 'ok', from: tx.from, blockNumber: tx.block, blockTime: new Date(), txFrom: tx.txFrom }
+  },
+  verifySignature: ({ address, message, signature }) =>
+    verifyMessage({ address: address as `0x${string}`, message, signature: signature as `0x${string}` }),
+}
+
+const config = loadConfig({
+  DATABASE_URL: dbUrl,
+  SESSION_SECRET: 'test-secret-test-secret-test-secret',
+  MERCHANT_WALLET_ADDRESS: merchant.address,
+})
+const sql = createSql(dbUrl)
+const deps: Deps = { sql, chain: fakeChain, config, now: () => new Date() }
+const app = createApp(deps)
+
+await sql`truncate notifications, bookings, auth_nonces cascade`
+
+// ---- tiny client -------------------------------------------------------------
+class Client {
+  cookie = ''
+  async call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+    const res = await app(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers: { origin: ORIGIN, 'content-type': 'application/json', ...(this.cookie ? { cookie: this.cookie } : {}), ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    )
+    const set = res.headers.getSetCookie()[0]
+    if (set) this.cookie = set.split(';')[0]
+    const text = await res.text()
+    return { status: res.status, body: (text ? JSON.parse(text) : {}) as Record<string, any> }
+  }
+  async signIn(account: typeof alice, overrides: { domain?: string; message?: (m: string) => string } = {}) {
+    const { body } = await this.call('GET', '/api/auth/nonce')
+    let message = buildSignInMessage({ address: account.address, domain: overrides.domain ?? 'shop.example', uri: ORIGIN, nonce: body.nonce })
+    if (overrides.message) message = overrides.message(message)
+    const signature = await account.signMessage({ message })
+    return { res: await this.call('POST', '/api/auth/verify', { message, signature }), message, signature }
+  }
+}
+
+let passed = 0
+const ok = (name: string) => { passed++; console.log(`ok  ${name}`) }
+
+const day = addIstDays(istToday(), 2)
+const slot = (t: string) => istToInstant(day, t).toISOString()
+const items = [{ serviceId: 'baal-katna', qty: 1 }, { serviceId: 'daadhi-setting', qty: 2 }] // 0.50 + 2 x 0.30
+const TOTAL_UNITS = 1_100_000n
+let hashCounter = 0
+const newHash = () => `0x${(++hashCounter).toString(16).padStart(64, '0')}`
+
+// ---- 1. sign-in ----------------------------------------------------------------
+const a = new Client(), b = new Client(), m = new Client(), anon = new Client()
+assert.equal((await anon.call('GET', '/api/bookings')).status, 401); ok('bookings require sign-in')
+assert.equal((await anon.call('GET', '/api/merchant/bookings')).status, 403); ok('merchant list refuses anonymous')
+const signed = await a.signIn(alice)
+assert.equal(signed.res.status, 200); assert.equal(signed.res.body.address, alice.address.toLowerCase()); assert.equal(signed.res.body.isMerchant, false)
+ok('wallet signature sign-in works')
+const replay = await new Client().call('POST', '/api/auth/verify', { message: signed.message, signature: signed.signature })
+assert.equal(replay.status, 401); ok('a used sign-in message cannot be replayed')
+assert.equal((await new Client().signIn(alice, { domain: 'evil.example' })).res.status, 401); ok('message for another website is rejected')
+const forged = await new Client().signIn(alice, { message: msg => msg.replace(alice.address, bob.address) })
+assert.equal(forged.res.status, 401); ok('signature from a different wallet is rejected')
+assert.equal((await b.signIn(bob)).res.status, 200)
+const msign = await m.signIn(merchant)
+assert.equal(msign.res.body.isMerchant, true); ok('owner allowlist recognises the shop wallet')
+const stranger_ = new Client(); await stranger_.signIn(stranger)
+assert.equal((await stranger_.call('GET', '/api/merchant/bookings')).status, 403); ok('a signed-in non-owner cannot use the dashboard')
+const tampered = new Client(); tampered.cookie = `${a.cookie.slice(0, -3)}abc`
+assert.equal((await tampered.call('GET', '/api/bookings')).status, 401); ok('tampered session cookie is rejected')
+
+// ---- 2. slots (India time) -----------------------------------------------------
+const slots = await anon.call('GET', `/api/slots?date=${day}`)
+assert.equal(slots.status, 200); assert.equal(slots.body.timezone, 'Asia/Kolkata')
+assert.equal(slots.body.slots.length, 20); assert.equal(slots.body.slots[0].time, '10:00'); assert.equal(slots.body.slots[0].start, slot('10:00'))
+assert.ok(slot('10:00').endsWith('T04:30:00.000Z')); ok('slots are 10:00-20:00 IST (10:00 IST = 04:30 UTC)')
+assert.equal((await anon.call('GET', `/api/slots?date=${istToday()}`)).body.slots.every((s: { start: string }) => new Date(s.start).getTime() > Date.now()), true); ok('past slots are not offered')
+
+// ---- 3. create booking, server prices it, privacy --------------------------------
+const bad = await a.call('POST', '/api/bookings', { customerName: 'Alice', items, slotStart: istToInstant(day, '10:15').toISOString() })
+assert.equal(bad.status, 400); ok('off-grid time rejected')
+const created = await a.call('POST', '/api/bookings', { customerName: 'Alice', items, slotStart: slot('10:00'), totalUsdc: '0.01' })
+assert.equal(created.status, 201); assert.equal(created.body.booking.totalUsdc, '1.10'); assert.equal(created.body.payTo, merchant.address.toLowerCase())
+assert.equal(created.body.booking.bookingStatus, 'awaiting_payment'); assert.equal(created.body.booking.paymentStatus, 'pending')
+ok('booking priced by the server (client total ignored)')
+const A1 = created.body.booking.id as string
+assert.equal((await anon.call('GET', `/api/slots?date=${day}`)).body.slots.some((s: { time: string }) => s.time === '10:00'), false); ok('held slot disappears from availability')
+assert.equal((await a.call('GET', '/api/bookings')).body.bookings.length, 1)
+assert.equal((await b.call('GET', '/api/bookings')).body.bookings.length, 0); ok('another customer sees none of Alice\'s bookings')
+assert.equal((await b.call('POST', `/api/bookings/${A1}/verify-payment`, { txHash: newHash() })).status, 404); ok('another customer cannot act on Alice\'s booking')
+assert.equal((await b.call('POST', `/api/bookings/${A1}/cancel`)).status, 404)
+
+// ---- 4. simultaneous attempts ---------------------------------------------------------
+const race = await Promise.all([
+  a.call('POST', '/api/bookings', { customerName: 'Alice', items, slotStart: slot('11:00') }),
+  b.call('POST', '/api/bookings', { customerName: 'Bob', items, slotStart: slot('11:00') }),
+  stranger_.call('POST', '/api/bookings', { customerName: 'Stranger', items, slotStart: slot('11:00') }),
+])
+assert.deepEqual(race.map(r => r.status).sort(), [201, 409, 409]); ok('3 simultaneous requests for one slot: exactly one wins')
+const raceWinner = race.find(r => r.status === 201)!.body.booking.id as string
+const winnerClient = race[0].status === 201 ? a : race[1].status === 201 ? b : stranger_
+assert.ok((await winnerClient.call('POST', `/api/bookings/${raceWinner}/cancel`)).status === 200)
+assert.equal((await b.call('POST', '/api/bookings', { customerName: 'Bob', items, slotStart: slot('11:00') })).status, 201); ok('cancelling an unpaid hold frees the slot')
+
+// ---- 5. payment verification (server-side) ------------------------------------------
+const pay = async (c: Client, id: string, hash: string) => c.call('POST', `/api/bookings/${id}/verify-payment`, { txHash: hash })
+assert.equal((await pay(a, A1, newHash())).status, 202); ok('unknown / not-yet-mined transaction stays pending')
+const wrongAmount = newHash(); chainTxs.set(wrongAmount, { from: alice.address.toLowerCase(), to: merchant.address.toLowerCase(), units: TOTAL_UNITS - 1n, txFrom: alice.address.toLowerCase(), block: 10n })
+const r1 = await pay(a, A1, wrongAmount)
+assert.equal(r1.status, 422); assert.equal(r1.body.booking.paymentStatus, 'failed'); ok('wrong amount is not accepted as paid')
+const wrongTo = newHash(); chainTxs.set(wrongTo, { from: alice.address.toLowerCase(), to: stranger.address.toLowerCase(), units: TOTAL_UNITS, txFrom: alice.address.toLowerCase(), block: 11n })
+assert.equal((await pay(a, A1, wrongTo)).status, 422); ok('payment to another wallet is not accepted')
+const bobsTx = newHash(); chainTxs.set(bobsTx, { from: bob.address.toLowerCase(), to: merchant.address.toLowerCase(), units: TOTAL_UNITS, txFrom: bob.address.toLowerCase(), block: 12n })
+assert.equal((await pay(a, A1, bobsTx)).status, 422); ok('someone else\'s payment cannot be claimed')
+const reverted = newHash(); chainTxs.set(reverted, { from: alice.address.toLowerCase(), to: merchant.address.toLowerCase(), units: TOTAL_UNITS, txFrom: alice.address.toLowerCase(), block: 13n, reverted: true })
+assert.equal((await pay(a, A1, reverted)).status, 422)
+const good = newHash(); chainTxs.set(good, { from: alice.address.toLowerCase(), to: merchant.address.toLowerCase(), units: TOTAL_UNITS, txFrom: alice.address.toLowerCase(), block: 20n })
+const paid = await pay(a, A1, good)
+assert.equal(paid.status, 200); assert.equal(paid.body.booking.paymentStatus, 'paid'); assert.equal(paid.body.booking.bookingStatus, 'awaiting_confirmation')
+assert.equal(paid.body.booking.paymentTxHash, good); assert.equal(paid.body.booking.payerWallet, alice.address.toLowerCase()); ok('verified payment -> Paid + Awaiting shop confirmation')
+const second = await a.call('POST', '/api/bookings', { customerName: 'Alice', items, slotStart: slot('12:00') })
+assert.equal((await pay(a, second.body.booking.id, good)).status, 409); ok('a payment transaction cannot be reused on a second booking')
+assert.equal((await pay(a, A1, good)).body.verification, 'already_verified'); ok('re-verifying is idempotent')
+assert.equal((await a.call('POST', `/api/bookings/${A1}/cancel`)).status, 409); ok('a paid booking cannot be cancelled by the customer')
+assert.equal((await a.call('POST', `/api/merchant/bookings/${A1}/confirm`)).status, 403); ok('a customer cannot confirm their own booking')
+
+// ---- 6. merchant confirm ---------------------------------------------------------------
+const pending = (await m.call('GET', '/api/merchant/bookings')).body.bookings.filter((x: { bookingStatus: string }) => x.bookingStatus === 'awaiting_confirmation')
+assert.equal(pending.length, 1); assert.equal(pending[0].customerName, 'Alice'); assert.equal(pending[0].paymentTxHash, good); assert.equal(pending[0].payerWallet, alice.address.toLowerCase())
+ok('pending confirmations list shows customer, wallet and verified tx hash')
+const conf = await m.call('POST', `/api/merchant/bookings/${A1}/confirm`, { note: 'See you' })
+assert.equal(conf.status, 200); assert.equal(conf.body.booking.bookingStatus, 'confirmed'); assert.equal(conf.body.booking.paymentStatus, 'paid')
+assert.equal((await a.call('GET', '/api/bookings')).body.bookings.find((x: { id: string }) => x.id === A1).bookingStatus, 'confirmed'); ok('confirm -> customer sees Confirmed on another request/device')
+assert.equal((await m.call('POST', `/api/merchant/bookings/${A1}/decline`)).status, 409); ok('a confirmed booking cannot also be declined')
+const notes = (await a.call('GET', '/api/notifications')).body.notifications
+assert.ok(notes.some((n: { kind: string }) => n.kind === 'confirmed') && notes.some((n: { kind: string }) => n.kind === 'payment_verified')); ok('customer is notified of payment and confirmation')
+assert.equal((await b.call('GET', '/api/notifications')).body.notifications.length, 0)
+
+// ---- 7. decline -> slot released, refund pending -> refund recorded ---------------------
+const slot2 = slot('14:00')
+const B1 = (await b.call('POST', '/api/bookings', { customerName: 'Bob', items, slotStart: slot2 })).body.booking.id as string
+const bobPay = newHash(); chainTxs.set(bobPay, { from: bob.address.toLowerCase(), to: merchant.address.toLowerCase(), units: TOTAL_UNITS, txFrom: bob.address.toLowerCase(), block: 30n })
+assert.equal((await pay(b, B1, bobPay)).body.booking.paymentStatus, 'paid')
+const dec = await m.call('POST', `/api/merchant/bookings/${B1}/decline`, { note: 'Closed that day' })
+assert.equal(dec.body.booking.bookingStatus, 'declined'); assert.equal(dec.body.booking.paymentStatus, 'refund_pending'); ok('decline -> Declined + Refund pending')
+assert.equal((await anon.call('GET', `/api/slots?date=${day}`)).body.slots.some((s: { start: string }) => s.start === slot2), true); ok('declining releases the slot')
+assert.equal((await a.call('POST', '/api/bookings', { customerName: 'Alice', items, slotStart: slot2 })).status, 201)
+
+const refund = (id: string, hash: string, client = m) => client.call('POST', `/api/merchant/bookings/${id}/refund`, { txHash: hash })
+assert.equal((await refund(B1, newHash())).status, 202); ok('refund not yet on chain stays Refund pending')
+const wrongRefundAmt = newHash(); chainTxs.set(wrongRefundAmt, { from: merchant.address.toLowerCase(), to: bob.address.toLowerCase(), units: TOTAL_UNITS - 5n, txFrom: merchant.address.toLowerCase(), block: 40n })
+assert.equal((await refund(B1, wrongRefundAmt)).status, 422); ok('refund with the wrong amount is rejected')
+const wrongRefundTo = newHash(); chainTxs.set(wrongRefundTo, { from: merchant.address.toLowerCase(), to: alice.address.toLowerCase(), units: TOTAL_UNITS, txFrom: merchant.address.toLowerCase(), block: 41n })
+assert.equal((await refund(B1, wrongRefundTo)).status, 422); ok('refund to the wrong wallet is rejected')
+const notShop = newHash(); chainTxs.set(notShop, { from: stranger.address.toLowerCase(), to: bob.address.toLowerCase(), units: TOTAL_UNITS, txFrom: stranger.address.toLowerCase(), block: 42n })
+assert.equal((await refund(B1, notShop)).status, 422); ok('refund not sent from the shop wallet is rejected')
+assert.equal((await refund(B1, bobPay)).status, 400); ok('the customer payment itself is not a refund')
+assert.equal((await b.call('POST', `/api/merchant/bookings/${B1}/refund`, { txHash: newHash() })).status, 403); ok('only the owner can record a refund')
+assert.equal((await refund(A1, newHash())).status, 409); ok('a confirmed (not declined) booking is not refundable')
+const goodRefund = newHash(); chainTxs.set(goodRefund, { from: merchant.address.toLowerCase(), to: bob.address.toLowerCase(), units: TOTAL_UNITS, txFrom: merchant.address.toLowerCase(), block: 43n })
+const refunded = await refund(B1, goodRefund)
+assert.equal(refunded.status, 200); const rb = refunded.body.booking
+assert.equal(rb.paymentStatus, 'refunded'); assert.equal(rb.bookingStatus, 'declined'); assert.equal(rb.refund.txHash, goodRefund)
+assert.equal(rb.refund.amountUsdc, '1.10'); assert.equal(rb.refund.to, bob.address.toLowerCase()); assert.equal(rb.refund.processedBy, merchant.address.toLowerCase()); assert.ok(rb.refund.recordedAt)
+ok('verified refund -> Refunded, with who / when / amount / tx hash recorded')
+assert.equal((await b.call('GET', '/api/bookings')).body.bookings.find((x: { id: string }) => x.id === B1).paymentStatus, 'refunded')
+assert.equal((await refund(B1, goodRefund)).status, 409); ok('refund cannot be recorded twice')
+
+// ---- 8. hold expiry and late payment -------------------------------------------------------
+const slot3 = slot('15:00')
+const H1 = (await a.call('POST', '/api/bookings', { customerName: 'Alice', items, slotStart: slot3 })).body.booking.id as string
+await sql`update bookings set hold_expires_at = now() - interval '1 minute' where id = ${H1}`
+assert.equal((await anon.call('GET', `/api/slots?date=${day}`)).body.slots.some((s: { start: string }) => s.start === slot3), true); ok('an expired unpaid hold frees the slot')
+const lateOk = newHash(); chainTxs.set(lateOk, { from: alice.address.toLowerCase(), to: merchant.address.toLowerCase(), units: TOTAL_UNITS, txFrom: alice.address.toLowerCase(), block: 50n })
+assert.equal((await pay(a, H1, lateOk)).body.booking.bookingStatus, 'awaiting_confirmation'); ok('late payment re-takes the slot if it is still free')
+const slot4 = slot('15:30')
+const H2 = (await a.call('POST', '/api/bookings', { customerName: 'Alice', items, slotStart: slot4 })).body.booking.id as string
+await sql`update bookings set hold_expires_at = now() - interval '1 minute' where id = ${H2}`
+assert.equal((await b.call('POST', '/api/bookings', { customerName: 'Bob', items, slotStart: slot4 })).status, 201)
+const lateLost = newHash(); chainTxs.set(lateLost, { from: alice.address.toLowerCase(), to: merchant.address.toLowerCase(), units: TOTAL_UNITS, txFrom: alice.address.toLowerCase(), block: 51n })
+const lost = await pay(a, H2, lateLost)
+assert.equal(lost.body.verification, 'slot_lost'); assert.equal(lost.body.booking.bookingStatus, 'cancelled'); assert.equal(lost.body.booking.paymentStatus, 'refund_pending')
+ok('late payment after the slot was taken -> Cancelled + Refund pending (money is not lost)')
+
+// ---- 9. completion --------------------------------------------------------------------------
+assert.equal((await m.call('POST', `/api/merchant/bookings/${A1}/complete`)).status, 409); ok('a future appointment cannot be marked completed')
+await sql`update bookings set slot_start = now() - interval '1 hour' where id = ${A1}`
+assert.equal((await m.call('POST', `/api/merchant/bookings/${A1}/complete`)).body.booking.bookingStatus, 'completed'); ok('past confirmed appointment can be completed')
+
+console.log(`\n${passed} checks passed`)
+await sql.end()

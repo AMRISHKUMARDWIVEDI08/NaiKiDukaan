@@ -1,109 +1,106 @@
 /**
- * bookings.ts — localStorage-based booking persistence.
+ * bookings.ts: client for the booking backend (server/ + Postgres).
  *
- * ⚠ IMPORTANT LIMITATIONS (by design — Option A, no backend):
- * - Data is stored per-device in localStorage. Clearing the browser or using a
- *   different device loses all records.
- * - There is NO server-side storage, NO user authentication, and NO data isolation
- *   between different wallet addresses on the same device.
- * - Customer A and Customer B using the same device can see each other's bookings.
- * - This is suitable for single-user testing ONLY.
- * - Phase B (Supabase + SIWE) is required for multi-customer privacy and persistence.
- *
- * Booking status lifecycle:
- *   pending → paid (after Transfer log verified) | failed (on-chain failure)
+ * Bookings live on the server and belong to the signed-in wallet. Nothing about a
+ * booking is kept in localStorage. Booking status and payment status are separate
+ * fields, and both only change on the server after it has verified the real action.
  */
+import { useQuery } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import type { BookingDto, NotificationDto, SlotDto } from '@/shared/types'
 
-import type { CartItem } from '@/types'
+export type { BookingDto, BookingStatus, PaymentStatus, NotificationDto, SlotDto } from '@/shared/types'
 
-export type BookingStatus = 'pending' | 'paid' | 'failed'
+export const BOOKING_STATUS_LABEL: Record<BookingDto['bookingStatus'], string> = {
+  awaiting_payment: 'Awaiting payment',
+  awaiting_confirmation: 'Awaiting shop confirmation',
+  confirmed: 'Confirmed',
+  declined: 'Declined',
+  cancelled: 'Cancelled',
+  completed: 'Completed',
+}
 
-export interface Booking {
-  /** Unique reference, e.g. "BK-17301234-AB3F" */
-  id: string
-  /** Customer name entered at checkout */
+export const PAYMENT_STATUS_LABEL: Record<BookingDto['paymentStatus'], string> = {
+  pending: 'Payment pending',
+  paid: 'Paid',
+  refund_pending: 'Refund pending',
+  refunded: 'Refunded',
+  failed: 'Payment failed',
+}
+
+export interface CreatedBooking {
+  booking: BookingDto
+  /** the wallet the server will accept payment to */
+  payTo: string
+  holdMinutes: number
+}
+
+export type PaymentVerification = 'verified' | 'pending' | 'already_verified' | 'slot_lost'
+
+export const createBooking = (input: {
   customerName: string
-  /** Preferred appointment date string, e.g. "2026-10-28" */
-  appointmentDate: string
-  /** Preferred appointment time string, e.g. "14:30" */
-  appointmentTime: string
-  /** ISO timestamp when booking was created */
-  createdAt: string
-  /** Snapshot of services at booking time */
-  items: CartItem[]
-  /** Total USDC as a decimal string, e.g. "45.00" */
-  totalUsdc: string
-  /** Connected wallet address at time of booking */
-  walletAddress: string
-  status: BookingStatus
-  /** On-chain tx hash — set after wallet submission */
-  txHash?: string
-  /** Arc Explorer URL for the tx */
-  txUrl?: string
-  /** ISO timestamp of payment confirmation */
-  paidAt?: string
+  items: { serviceId: string; qty: number }[]
+  slotStart: string
+}) => api<CreatedBooking>('/api/bookings', { method: 'POST', body: input })
+
+export const verifyPayment = (id: string, txHash?: string) =>
+  api<{ booking: BookingDto; verification: PaymentVerification }>(`/api/bookings/${id}/verify-payment`, {
+    method: 'POST',
+    body: txHash ? { txHash } : {},
+  })
+
+export const cancelBooking = (id: string) => api<{ booking: BookingDto }>(`/api/bookings/${id}/cancel`, { method: 'POST' })
+
+export const markNotificationsRead = () => api('/api/notifications/read', { method: 'POST' })
+
+/** My bookings. Refreshes every few seconds so status changes made by the shop show up. */
+export function useMyBookings(enabled: boolean) {
+  return useQuery({
+    queryKey: ['bookings'],
+    queryFn: async () => (await api<{ bookings: BookingDto[] }>('/api/bookings')).bookings,
+    enabled,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+  })
 }
 
-const STORAGE_KEY = 'unisexhub_bookings_v1'
-
-function load(): Booking[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return []
-    return JSON.parse(raw) as Booking[]
-  } catch {
-    return []
-  }
+export function useNotifications(enabled: boolean) {
+  return useQuery({
+    queryKey: ['notifications'],
+    queryFn: async () => (await api<{ notifications: NotificationDto[] }>('/api/notifications')).notifications,
+    enabled,
+    refetchInterval: 10_000,
+  })
 }
 
-function save(bookings: Booking[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings))
-  } catch {
-    // localStorage may be unavailable in some sandboxed contexts — fail silently
-  }
+/** Slots that are actually free on an India-time date. */
+export function useSlots(date: string) {
+  return useQuery({
+    queryKey: ['slots', date],
+    queryFn: async () => (await api<{ slots: SlotDto[] }>(`/api/slots?date=${date}`)).slots,
+    enabled: date.length === 10,
+    refetchInterval: 20_000,
+  })
 }
 
-export function generateBookingId(): string {
-  const ts = Date.now().toString(36).toUpperCase()
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase()
-  return `BK-${ts}-${rand}`
-}
+// ---- shop owner (merchant dashboard) ---------------------------------------------------
 
-export function createBooking(data: Omit<Booking, 'id' | 'createdAt' | 'status'>): Booking {
-  const booking: Booking = {
-    ...data,
-    id: generateBookingId(),
-    createdAt: new Date().toISOString(),
-    status: 'pending',
-  }
-  const all = load()
-  all.unshift(booking)          // newest first
-  save(all)
-  return booking
-}
+export const merchantAction = (id: string, action: 'confirm' | 'decline' | 'cancel' | 'complete', note?: string) =>
+  api<{ booking: BookingDto }>(`/api/merchant/bookings/${id}/${action}`, { method: 'POST', body: note ? { note } : {} })
 
-export function updateBooking(id: string, patch: Partial<Booking>): void {
-  const all = load()
-  const idx = all.findIndex(b => b.id === id)
-  if (idx === -1) return
-  all[idx] = { ...all[idx], ...patch }
-  save(all)
-}
+export const recordRefund = (id: string, txHash: string) =>
+  api<{ booking?: BookingDto; verification: 'verified' | 'pending'; message?: string }>(`/api/merchant/bookings/${id}/refund`, {
+    method: 'POST',
+    body: { txHash },
+  })
 
-export function getBookings(): Booking[] {
-  return load()
-}
-
-export function getBookingById(id: string): Booking | undefined {
-  return load().find(b => b.id === id)
-}
-
-/** Returns bookings for a specific wallet address (device-local only — not secure). */
-export function getBookingsByWallet(address: string): Booking[] {
-  return load().filter(b => b.walletAddress.toLowerCase() === address.toLowerCase())
-}
-
-export function clearAllBookings(): void {
-  localStorage.removeItem(STORAGE_KEY)
+/** Every paid or in-flight booking. The server refuses anyone who is not on the owner allowlist. */
+export function useMerchantBookings(enabled: boolean) {
+  return useQuery({
+    queryKey: ['merchant', 'bookings'],
+    queryFn: () => api<{ bookings: BookingDto[]; merchantWallet: string }>('/api/merchant/bookings'),
+    enabled,
+    refetchInterval: 8_000,
+    refetchOnWindowFocus: true,
+  })
 }
