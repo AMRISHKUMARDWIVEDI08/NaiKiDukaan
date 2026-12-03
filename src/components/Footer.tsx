@@ -3,6 +3,8 @@
  * Social URLs are hidden behind icon buttons; every link opens in a new tab.
  */
 import type { ReactNode } from 'react'
+import { openFeedback } from '@/lib/feedback'
+import { useLang } from '@/lib/langContext'
 
 const ECOSYSTEM = [
   { color: '#38BDF8', label: 'Circle Faucet Claim', href: 'https://faucet.circle.com/' },
@@ -34,6 +36,7 @@ const SOCIALS: { bg: string; label: string; href: string; icon: ReactNode }[] = 
 const heading = 'text-[12px] font-bold tracking-[0.14em]'
 
 export function Footer() {
+  const { t } = useLang()
   return (
     <footer
       className="app-container mt-8 px-4 md:px-8 pt-6 pb-4"
@@ -74,7 +77,16 @@ export function Footer() {
           </ul>
         </section>
       </div>
-      <p className="mt-6 text-[12px]" style={{ color: 'var(--muted)' }}>© NaiKiDukaan · Arc Testnet demo</p>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p className="text-[12px]" style={{ color: 'var(--muted)' }}>© NaiKiDukaan · Arc Testnet demo</p>
+        <button
+          onClick={() => openFeedback('bug')}
+          className="inline-flex items-center text-[13px] font-semibold underline underline-offset-2"
+          style={{ minHeight: '44px', color: 'var(--accent)' }}
+        >
+          {t('help.reportBug')}
+        </button>
+      </div>
     </footer>
   )
 }

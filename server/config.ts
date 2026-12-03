@@ -2,6 +2,7 @@
  * Server settings, read from environment variables (never from browser code).
  * Required: DATABASE_URL, SESSION_SECRET.
  * Optional: MERCHANT_WALLET_ADDRESS, MERCHANT_OWNER_ADDRESSES, ARC_RPC_URL, ALLOWED_ORIGINS.
+ * Help & Feedback email: RESEND_API_KEY, FEEDBACK_FROM_EMAIL, FEEDBACK_TO_EMAIL.
  */
 export const ARC_CHAIN_ID = 5042002
 export const USDC_ADDRESS = '0x3600000000000000000000000000000000000000'
@@ -31,6 +32,10 @@ export interface ServerConfig {
   owners: string[]
   allowedOrigins: string[]
   secureCookies: boolean
+  /** Help & Feedback email: all three must be set or the form reports that it is not set up */
+  feedbackTo: string | null
+  feedbackFrom: string | null
+  resendApiKey: string | null
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): ServerConfig {
@@ -54,5 +59,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     owners: ownerList.length > 0 ? ownerList : [merchantWallet],
     allowedOrigins: (env.ALLOWED_ORIGINS ?? '').split(',').map(s => s.trim()).filter(Boolean),
     secureCookies: env.NODE_ENV === 'production' || Boolean(env.VERCEL),
+    feedbackTo: env.FEEDBACK_TO_EMAIL?.trim() || null,
+    feedbackFrom: env.FEEDBACK_FROM_EMAIL?.trim() || null,
+    resendApiKey: env.RESEND_API_KEY?.trim() || null,
   }
 }

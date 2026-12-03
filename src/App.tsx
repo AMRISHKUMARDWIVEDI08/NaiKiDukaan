@@ -19,6 +19,7 @@ import { Footer }              from '@/components/Footer'
 import { CartScreen }          from '@/components/CartScreen'
 import { ProfileScreen }       from '@/components/ProfileScreen'
 import { PaymentSheet }        from '@/components/PaymentSheet'
+import { FeedbackSheet }       from '@/components/FeedbackSheet'
 import type { Service, CartItem, BookingFormData } from '@/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { MerchantScreen }      from '@/components/MerchantScreen'
@@ -228,6 +229,9 @@ function AppInner() {
       )}
 
       <TabBar activeTab={activeTab} cartCount={cartCount} onTabChange={handleTabChange} />
+
+      {/* Help & Feedback form: opened from the Profile card or the footer link */}
+      <FeedbackSheet page={activeTab} />
 
       {/* Payment sheet — only shown when checkout is triggered */}
       {showPayment && checkoutItems.length > 0 && checkoutBooking && (

@@ -3,7 +3,11 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 
+// Shown in feedback reports so a bug can be matched to a deployment (Vercel provides the commit).
+const APP_VERSION = (process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev').slice(0, 7)
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   // Public values only. NEXT_PUBLIC_* is accepted so the WalletConnect id can use either name.
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   plugins: [react(), nodePolyfills()],

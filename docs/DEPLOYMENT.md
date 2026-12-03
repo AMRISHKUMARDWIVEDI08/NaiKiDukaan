@@ -52,6 +52,22 @@ Hours are defaults in `src/shared/schedule.ts` (10:00 to 20:00 India time, 30-mi
 - Names and photos are customer-provided and are not identity-verified. The wallet is the verified part: it signs in with a signature and, for a paid booking, it is the sender of the verified USDC payment.
 - No new environment variables are needed.
 
+### Help & Feedback email
+
+Reports from the Help & Feedback form are emailed by the server through [Resend](https://resend.com) (`POST /api/feedback`). Nothing is sent until you set this up:
+
+1. Create a Resend account and **verify a sending domain** (Resend dashboard > Domains > add the DNS records it shows). Per Resend's documentation, you can only send from an address on a verified domain; its shared test sender can deliver only to your own account email, so check their docs before relying on it.
+2. Create an API key (Resend dashboard > API Keys).
+3. In the Vercel project (Production), add these environment variables, then redeploy:
+   - `RESEND_API_KEY`: the key from step 2
+   - `FEEDBACK_FROM_EMAIL`: for example `NaiKiDukaan <reports@yourdomain.com>` (an address on the verified domain)
+   - `FEEDBACK_TO_EMAIL`: the admin address that should receive reports
+4. Apply the database migrations (`bun run db:migrate`). A new table, `feedback_attempts`, holds only a keyed hash of the sender's network address and a timestamp for rate limiting.
+
+Behaviour: the server validates every field, ignores submissions that fill the hidden honeypot field, allows 5 reports per hour per sender (and 60 per hour in total), and returns "sent" only after Resend accepts the message. With any of the three variables missing the form shows that feedback is not set up. Reports are not stored in the database. The wallet address is added only when the customer ticks the box while signed in, and it is read from the server session, not from the request.
+
+Not done here: no test email was sent, and no email credentials exist in this repository.
+
 ### How verification works
 
 - **Sign-in:** the server issues a one-time code, the wallet signs a readable EIP-4361 message (no funds, no private key), the server checks the signature, the site address, the chain (5042002) and the code, and sets a signed HTTP-only cookie.

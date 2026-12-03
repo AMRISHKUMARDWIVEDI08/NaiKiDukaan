@@ -8,6 +8,7 @@ import { useAccount, useChainId } from 'wagmi'
 import { AppKitButton, useDisconnect } from '@reown/appkit/react'
 import { BalanceCard } from './BalanceCard'
 import { ProfileCard } from './ProfileCard'
+import { HelpCard } from './HelpCard'
 import { toast } from 'sonner'
 import { useSession } from '@/lib/session'
 
@@ -204,6 +205,9 @@ export function ProfileScreen({ onTabChange }: Props) {
           <AppKitButton label="Connect Wallet" size="md" />
         </div>
       )}
+
+      {/* Help & Feedback: below the wallet details */}
+      <HelpCard />
 
       {/* Payment info section */}
       <div

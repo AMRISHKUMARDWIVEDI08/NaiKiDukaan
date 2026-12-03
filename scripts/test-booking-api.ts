@@ -50,12 +50,26 @@ const config = loadConfig({
   DATABASE_URL: dbUrl,
   SESSION_SECRET: 'test-secret-test-secret-test-secret',
   MERCHANT_WALLET_ADDRESS: merchant.address,
+  // made-up values for the test only; the stand-in mailer below never contacts any provider
+  FEEDBACK_TO_EMAIL: 'admin@feedback-test.invalid',
+  FEEDBACK_FROM_EMAIL: 'NaiKiDukaan <reports@feedback-test.invalid>',
+  RESEND_API_KEY: 'test-key-not-real',
 })
+// Stand-in mailer: records what would be emailed; can be told to fail.
+const mailbox: { to: string; from: string; subject: string; text: string; replyTo?: string }[] = []
+let mailFails = false
+const fakeMailer = {
+  async send(m: (typeof mailbox)[number]) {
+    if (mailFails) return { ok: false as const, reason: 'rejected' as const }
+    mailbox.push(m)
+    return { ok: true as const, id: 'test' }
+  },
+}
 const sql = createSql(dbUrl)
-const deps: Deps = { sql, chain: fakeChain, config, now: () => new Date() }
+const deps: Deps = { sql, chain: fakeChain, mailer: fakeMailer, config, now: () => new Date() }
 const app = createApp(deps)
 
-await sql`truncate notifications, bookings, auth_nonces cascade`
+await sql`truncate notifications, bookings, auth_nonces, feedback_attempts cascade`
 
 // ---- tiny client -------------------------------------------------------------
 class Client {
@@ -297,6 +311,57 @@ assert.equal((await put(a, { displayName: 'Alice Renamed' })).body.profile.displ
 const old = (await a.call('GET', '/api/bookings')).body.bookings.find((x: { id: string }) => x.id === A1)
 assert.equal(old.customerName, 'Alice'); ok('booking keeps the name it was made with after the profile is edited (photo kept when omitted)')
 assert.equal((await put(a, { displayName: 'Alice Renamed', photo: null })).body.profile.hasPhoto, false); assert.equal((await a.raw('GET', '/api/profile/photo')).status, 404); ok('photo can be removed')
+
+
+// ---- 11. Help & Feedback ----------------------------------------------------------------------
+const ip = (n: number) => ({ 'x-forwarded-for': `203.0.113.${n}` })
+const fb = (c: Client, body: Record<string, unknown>, n = 1) => c.call('POST', '/api/feedback', body, ip(n))
+const report = { category: 'bug', title: 'Slots do not load', description: 'The slot list stays empty on my phone.', tech: { page: 'cart', language: 'en', browser: 'Chrome 120', device: 'mobile', appVersion: 'abc1234' } }
+
+for (const bad of [{ ...report, category: 'nope' }, { ...report, title: 'x' }, { ...report, description: 'short' }, { ...report, email: 'not an email' }, { ...report, bookingRef: 'hello' }, { ...report, email: 'a@b.c, evil@x.com' }]) {
+  assert.equal((await fb(anon, bad)).status, 400)
+}
+assert.equal(mailbox.length, 0); ok('invalid reports are rejected by the server and nothing is emailed')
+
+const sent = await fb(anon, { ...report, email: 'user@example.com', bookingRef: 'bk-abc123-x1y2', steps: '1. Open cart', expected: 'Slots show', actual: 'Empty' })
+assert.equal(sent.status, 200); assert.equal(sent.body.sent, true); assert.match(sent.body.reportId, /^FB-[0-9A-F]{8}$/)
+assert.equal(mailbox.length, 1); const mail = mailbox[0]
+assert.equal(mail.to, 'admin@feedback-test.invalid'); assert.equal(mail.replyTo, 'user@example.com'); assert.match(mail.subject, /^\[NaiKiDukaan\] Bug report: Slots do not load$/)
+for (const needle of ['Steps to reproduce', '1. Open cart', 'BK-ABC123-X1Y2', 'Page: cart', 'Browser: Chrome 120', 'Device: mobile', 'App version: abc1234']) assert.ok(mail.text.includes(needle), needle)
+assert.ok(mail.text.includes('Wallet address: (not shared)')); ok('valid report is emailed to the configured admin address with only the chosen details')
+assert.equal(JSON.stringify(sent.body).includes('feedback-test.invalid'), false); ok('the admin address is never sent back to the browser')
+
+const walletIn = await fb(a, { ...report, includeWallet: true }, 2)
+assert.equal(walletIn.status, 200); assert.ok(mailbox[1].text.includes(`Wallet address: ${alice.address.toLowerCase()}`)); ok('wallet is added only when ticked, from the server session')
+await fb(a, { ...report }, 3); assert.ok(mailbox[2].text.includes('Wallet address: (not shared)')); ok('signed-in users are not tagged with a wallet unless they opt in')
+await fb(anon, { ...report, includeWallet: true }, 4); assert.ok(mailbox[3].text.includes('(not shared)') && !mailbox[3].text.toLowerCase().includes('0x')); ok('a faked wallet opt-in without a session adds nothing')
+const wallBody = await fb(a, { ...report, includeWallet: true, wallet: '0xdeadbeef', tx: '0xabc' }, 5)
+assert.equal(wallBody.status, 200); assert.equal(mailbox[4].text.includes('deadbeef'), false); ok('extra fields such as a wallet or transaction in the request are ignored')
+
+const sug = await fb(anon, { category: 'suggestion', title: 'Dark mode', description: 'Please add a lighter theme.', steps: 'ignored', expected: 'ignored', actual: 'ignored' }, 6)
+assert.equal(sug.status, 200); assert.equal(mailbox[5].text.includes('Steps to reproduce'), false); ok('bug-only fields are dropped for other categories')
+const inject = await fb(anon, { ...report, title: 'Hello\r\nBcc: attacker@evil.test' }, 7)
+assert.equal(inject.status, 200); assert.equal(mailbox[6].subject.includes('\n'), false); assert.equal(mailbox[6].subject.includes('\r'), false); ok('line breaks in the title cannot inject email headers')
+
+const before = mailbox.length
+const trap = await fb(anon, { ...report, website: 'http://spam.example' }, 8)
+assert.equal(trap.status, 200); assert.equal(mailbox.length, before); ok('honeypot: bots get a quiet success and no email is sent')
+
+mailFails = true
+const down = await fb(anon, report, 9)
+assert.equal(down.status, 502); assert.equal(down.body.sent, undefined); assert.match(down.body.error, /NOT sent/); ok('provider failure -> clear error, never "sent"')
+mailFails = false
+
+const noMailConfig = createApp({ ...deps, config: { ...config, resendApiKey: null } })
+const noCfg = await noMailConfig(new Request(`${ORIGIN}/api/feedback`, { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, ...ip(10) }, body: JSON.stringify(report) }))
+assert.equal(noCfg.status, 503); assert.equal(((await noCfg.json()) as { sent?: boolean }).sent, undefined); ok('missing email settings -> clear error, nothing claimed as sent')
+
+const results: number[] = []
+for (let i = 0; i < 7; i++) results.push((await fb(anon, report, 50)).status)
+assert.deepEqual(results, [200, 200, 200, 200, 200, 429, 429]); ok('rate limit: 5 reports per hour per sender, then 429')
+assert.equal((await fb(anon, report, 51)).status, 200); ok('another sender is not affected')
+const attempt = await sql`select * from feedback_attempts limit 1`
+assert.deepEqual(Object.keys(attempt[0]).sort(), ['created_at', 'id', 'sender_hash']); assert.equal(String(attempt[0].sender_hash).includes('203'), false); ok('only a keyed hash and a timestamp are kept for rate limiting')
 
 console.log(`\n${passed} checks passed`)
 await sql.end()
