@@ -4,7 +4,9 @@
  * Turn it with one finger (drag around the dial), with two fingers (twist, like
  * turning a real knob), or with the keyboard (arrow keys / Home / End).
  * It sweeps 270 degrees: 0% points to about 7 o'clock, 100% to about 5 o'clock.
- * The tiny two-finger-turn icon on the red cap is a hint, not a control.
+ * Look: raised antique-brass knob with a ridged bevelled rim, a dark recessed base,
+ * a speaker icon on its face and high-contrast tick marks. The word VOLUME sits in
+ * the open gap under the dial, so the knob keeps its original 52px footprint.
  */
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
@@ -13,8 +15,10 @@ import { getBgAudioState, setBackgroundVolume, subscribeBgAudio } from '@/lib/bg
 
 const SWEEP = 270 // degrees of rotation from 0% to 100%
 const TICKS = 11
-const WRAP = 52 // px, outer size including the tick ring
-const KNOB = 38 // px, the metal knob itself
+const WRAP = 52 // px, outer size including the tick ring (unchanged footprint)
+const KNOB = 34 // px, the brass knob itself
+const WELL = 41 // px, the dark recessed base the knob sits in
+const FACE = 21 // px, the dark centre of the knob (the brass rim is what is left around it)
 
 const toAngle = (volume: number) => -SWEEP / 2 + volume * SWEEP
 const norm180 = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180
@@ -26,8 +30,9 @@ function Ticks({ volume }: { volume: number }) {
       {Array.from({ length: TICKS }, (_, i) => {
         const v = i / (TICKS - 1)
         const a = ((toAngle(v) - 90) * Math.PI) / 180
-        const r1 = c - 5
-        const r2 = c - 1.5
+        const major = i === 0 || i === (TICKS - 1) / 2 || i === TICKS - 1
+        const r1 = major ? c - 6.5 : c - 5.2
+        const r2 = c - 1.2
         const lit = v <= volume + 0.001
         return (
           <line
@@ -36,8 +41,8 @@ function Ticks({ volume }: { volume: number }) {
             y1={c + r1 * Math.sin(a)}
             x2={c + r2 * Math.cos(a)}
             y2={c + r2 * Math.sin(a)}
-            stroke={lit ? '#F3D27A' : 'rgba(248,250,252,0.22)'}
-            strokeWidth={lit ? 2 : 1.4}
+            stroke={lit ? '#FFE9A6' : '#9C8E62'}
+            strokeWidth={major ? 2.5 : lit ? 2.1 : 1.7}
             strokeLinecap="round"
           />
         )
@@ -46,16 +51,13 @@ function Ticks({ volume }: { volume: number }) {
   )
 }
 
-/** Two fingertips with curved arrows: "turn with two fingers". */
-function TwoFingerTurnIcon() {
+/** Speaker on the knob face; the sound waves follow the volume. */
+function SpeakerIcon({ volume }: { volume: number }) {
   return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="7" cy="16" r="2.6" fill="#FFE9A6" />
-      <circle cx="17" cy="8" r="2.6" fill="#FFE9A6" />
-      <path d="M4.5 9.5 A8.5 8.5 0 0 1 11 4" stroke="#FFE9A6" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="M9.6 2.9 L11.4 4.1 L9.9 5.9" stroke="#FFE9A6" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M19.5 14.5 A8.5 8.5 0 0 1 13 20" stroke="#FFE9A6" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="M14.4 21.1 L12.6 19.9 L14.1 18.1" stroke="#FFE9A6" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3.5 9.5v5H7l5 4.2V5.3L7 9.5H3.5z" fill="#F3D27A" stroke="#F3D27A" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M15.4 9.2a4.2 4.2 0 0 1 0 5.6" stroke="#F3D27A" strokeWidth="1.9" strokeLinecap="round" opacity={volume > 0 ? 1 : 0.18} />
+      <path d="M18 6.6a7.8 7.8 0 0 1 0 10.8" stroke="#F3D27A" strokeWidth="1.9" strokeLinecap="round" opacity={volume > 0.5 ? 1 : 0.18} />
     </svg>
   )
 }
@@ -167,9 +169,23 @@ export function VolumeKnob() {
         className="absolute inset-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#F3D27A] select-none"
         style={{ touchAction: 'none', cursor: available ? 'grab' : 'not-allowed', opacity: available ? 1 : 0.4 }}
       >
+        {/* Dark recessed base the knob sits in */}
+        <div
+          className="absolute rounded-full pointer-events-none"
+          style={{
+            width: WELL,
+            height: WELL,
+            left: (WRAP - WELL) / 2,
+            top: (WRAP - WELL) / 2,
+            background: 'radial-gradient(circle at 50% 38%, #0b1d16 0%, #04100b 62%, #010604 100%)',
+            boxShadow:
+              'inset 0 3px 6px rgba(0,0,0,0.95), inset 0 -1px 2px rgba(255,238,176,0.16), 0 1px 0 rgba(255,238,176,0.28)',
+          }}
+        />
+
         <Ticks volume={volume} />
 
-        {/* Metal knob: rotates with the volume */}
+        {/* Antique-brass knob: thick bevelled rim with a ridged edge. Rotates with the volume */}
         <div
           className="absolute rounded-full"
           style={{
@@ -179,42 +195,42 @@ export function VolumeKnob() {
             top: (WRAP - KNOB) / 2,
             transform: `rotate(${toAngle(volume)}deg)`,
             background:
-              'repeating-conic-gradient(rgba(0,0,0,0.30) 0deg 2.2deg, rgba(255,255,255,0) 2.2deg 5.5deg),' +
-              'conic-gradient(from 20deg, #fff1b8, #c9962f, #7a4f10, #f3d27a, #fff6c9, #b07a1c, #6a430c, #f0cf7a, #fff1b8)',
+              'repeating-conic-gradient(rgba(44,26,4,0.6) 0deg 2.4deg, rgba(255,235,170,0) 2.4deg 6deg),' +
+              'conic-gradient(from 25deg, #f1dc98, #b08a3a, #6b4813, #e3c97e, #f7e8b2, #a37724, #5b3c0e, #dcc176, #f1dc98)',
             boxShadow:
-              '0 5px 9px rgba(0,0,0,0.7), 0 1px 0 rgba(255,255,255,0.45) inset, 0 -3px 4px rgba(0,0,0,0.55) inset, 0 0 0 1px #5a3a0a',
+              '0 6px 8px -2px rgba(0,0,0,0.85), 0 2px 3px rgba(0,0,0,0.75), inset 0 1.5px 1px rgba(255,248,210,0.9), inset 0 -2.5px 3px rgba(55,32,4,0.9), 0 0 0 1px #4a3008',
             transition: 'transform 60ms linear',
           }}
         >
-          {/* Red bakelite cap */}
+          {/* Dark brushed centre, bevelled so the brass rim reads as thick */}
           <div
             className="absolute rounded-full"
             style={{
-              width: KNOB * 0.62,
-              height: KNOB * 0.62,
-              left: KNOB * 0.19,
-              top: KNOB * 0.19,
-              background: 'radial-gradient(circle at 32% 28%, #ff9a8a 0%, #e0242b 38%, #8a0d14 76%, #4a0509 100%)',
-              border: '1.5px solid #e9c46a',
-              boxShadow: '0 2px 3px rgba(0,0,0,0.6), 0 1px 1px rgba(255,255,255,0.35) inset',
+              width: FACE,
+              height: FACE,
+              left: (KNOB - FACE) / 2,
+              top: (KNOB - FACE) / 2,
+              background: 'radial-gradient(circle at 35% 28%, #4d412a 0%, #1f180d 55%, #0b0905 100%)',
+              border: '1px solid #3a2a0c',
+              boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.9), 0 1px 0 rgba(255,236,170,0.55), 0 -1px 0 rgba(0,0,0,0.6)',
             }}
           />
-          {/* Pointer line */}
+          {/* Pointer notch on the rim */}
           <div
             className="absolute"
             style={{
-              width: 3,
-              height: 9,
-              left: KNOB / 2 - 1.5,
-              top: 2.5,
+              width: 2.6,
+              height: 6.5,
+              left: KNOB / 2 - 1.3,
+              top: 1.6,
               borderRadius: 2,
-              background: 'linear-gradient(#ffffff, #ffe08a)',
-              boxShadow: '0 0 3px rgba(255,224,138,0.9), 0 1px 1px rgba(0,0,0,0.6)',
+              background: 'linear-gradient(#ffffff, #ffe9a6)',
+              boxShadow: '0 0 3px rgba(255,233,166,0.95), 0 1px 1px rgba(0,0,0,0.7)',
             }}
           />
         </div>
 
-        {/* Fixed light reflection (does not rotate) + two-finger hint */}
+        {/* Fixed light from above (does not rotate) + speaker icon */}
         <div
           className="absolute rounded-full pointer-events-none flex items-center justify-center"
           style={{
@@ -223,21 +239,37 @@ export function VolumeKnob() {
             left: (WRAP - KNOB) / 2,
             top: (WRAP - KNOB) / 2,
             background:
-              'radial-gradient(circle at 30% 22%, rgba(255,255,255,0.55), rgba(255,255,255,0) 42%),' +
-              'radial-gradient(circle at 72% 88%, rgba(0,0,0,0.28), rgba(0,0,0,0) 50%)',
+              'radial-gradient(ellipse 62% 36% at 38% 15%, rgba(255,255,244,0.8), rgba(255,255,244,0) 72%),' +
+              'radial-gradient(circle at 70% 92%, rgba(0,0,0,0.3), rgba(0,0,0,0) 52%)',
           }}
         >
-          <TwoFingerTurnIcon />
+          <SpeakerIcon volume={volume} />
         </div>
+
+        {/* Caption in the open gap under the dial */}
+        <span
+          className="absolute left-0 right-0 text-center pointer-events-none font-extrabold uppercase"
+          style={{
+            bottom: 0,
+            fontSize: 8,
+            lineHeight: '9px',
+            letterSpacing: '0.08em',
+            color: '#F3D27A',
+            textShadow: '0 1px 0 #000, 0 0 3px rgba(0,0,0,0.9)',
+          }}
+          aria-hidden="true"
+        >
+          Volume
+        </span>
       </div>
 
       {bubble && (
         <span
-          className="absolute right-0 top-full mt-1 rounded-lg px-2 py-1 text-[13px] font-bold tabular-nums pointer-events-none z-50"
-          style={{ background: '#14171D', color: '#F3D27A', border: '1px solid var(--border-strong)' }}
+          className="absolute right-0 top-full mt-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[13px] font-bold tabular-nums pointer-events-none z-50"
+          style={{ background: '#06130E', color: '#FFE9A6', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-raised)' }}
           aria-hidden="true"
         >
-          {pct}%
+          Volume {pct}%
         </span>
       )}
     </div>

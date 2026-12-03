@@ -1,34 +1,42 @@
 /**
  * HeroBanner — full-width village nukkad banner for the top of Home.
  *
- * Looks for the banner artwork in /public/images/ (nukkad-banner.jpg, .png or
- * .webp). The artwork already contains the title and subtitle, so it is shown
- * uncropped at its natural ratio with no overlay. Until that file exists, a
- * text hero over the illustrated SVG is shown instead.
+ * Responsive <picture>: four WebP widths of the same artwork (480, 768, 1200 and
+ * the native 1280) so each screen downloads the smallest file that is still
+ * sharp, and nothing is ever stretched past its real size. The artwork already
+ * carries the NaiKiDukaan title, the Hindi name, the tagline, the mirror and a
+ * "We accept USDC" sign; the QR drawn in it is decorative. The working QR is the
+ * scan card directly below. Width/height are set so the page doesn't jump while
+ * the image loads. If the files are missing, a text hero over the SVG scene is
+ * shown instead.
  */
 import { useState } from 'react'
 import { useLang } from '@/lib/langContext'
 
-const CANDIDATES = [
-  '/images/nukkad-banner.jpg',
-  '/images/nukkad-banner.png',
-  '/images/nukkad-banner.webp',
-]
+const WIDTHS = [480, 768, 1200, 1280] as const
+const SRCSET = WIDTHS.map(w => `/images/nukkad-banner-${w}.webp ${w}w`).join(', ')
+// the app column is 100vw on phones, 760px on tablets and up to 1120px on desktop
+const SIZES = '(min-width: 1100px) 1120px, (min-width: 768px) 760px, 100vw'
 
 export function HeroBanner() {
   const { t } = useLang()
-  const [idx, setIdx] = useState(0)
+  const [failed, setFailed] = useState(false)
 
-  if (idx < CANDIDATES.length) {
+  if (!failed) {
     return (
       <section aria-label="NaiKiDukaan" className="app-container">
-        <img
-          src={CANDIDATES[idx]}
-          alt="NaiKiDukaan (नाई की दुकान) — Sasta, Sukoon aur Style"
-          className="block w-full h-auto"
-          decoding="async"
-          onError={() => setIdx(i => i + 1)}
-        />
+        <picture>
+          <source type="image/webp" srcSet={SRCSET} sizes={SIZES} />
+          <img
+            src="/images/nukkad-banner-1280.webp"
+            width={1280}
+            height={543}
+            alt="NaiKiDukaan (नाई की दुकान): Sasta, Sukoon aur Style. A village barber shop under a banyan tree. The USDC sign and QR drawn in the picture are decorative; use the scan card below to pay."
+            className="block w-full h-auto"
+            decoding="async"
+            onError={() => setFailed(true)}
+          />
+        </picture>
       </section>
     )
   }

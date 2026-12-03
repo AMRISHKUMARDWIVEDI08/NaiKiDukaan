@@ -7,14 +7,14 @@
  *   on the user's very first tap / key press anywhere on the page.
  * - There is no on/off switch. Loudness is a 0 to 100% volume (the header knob).
  *   0% keeps the track running silently so turning it up again is instant.
- * - The chosen volume is remembered on this device.
+ * - Every fresh page load starts at 100% volume (a turn of the knob only lasts
+ *   until the page is reloaded). Browsers still decide when sound may start.
  * - iOS ignores audio.volume (it only honours audio.muted), so on iPhones the knob
  *   works as silent (0%) vs full-level. Android and desktop get the full range.
  */
 
 export const BGM_SRC = '/audio/sar-jo-tera-chakraye.mp3'
-const VOLUME_KEY = 'naikidukaan_bgm_vol_v1'
-const DEFAULT_VOLUME = 0.6
+const DEFAULT_VOLUME = 1
 
 export interface BgAudioState {
   playing: boolean
@@ -56,33 +56,15 @@ export function getBgAudioState(): BgAudioState {
   return state
 }
 
-function readSavedVolume(): number {
-  try {
-    const raw = window.localStorage.getItem(VOLUME_KEY)
-    if (raw !== null) {
-      const n = Number(raw)
-      if (Number.isFinite(n)) return clamp01(n)
-    }
-  } catch {
-    /* storage unavailable: use the default */
-  }
-  return DEFAULT_VOLUME
-}
-
 function applyVolume(v: number) {
   if (!audio) return
   audio.volume = v
   audio.muted = v === 0
 }
 
-/** Set the music volume, 0 to 1. Remembered on this device. */
+/** Set the music volume, 0 to 1, for this page visit. */
 export function setBackgroundVolume(v: number) {
   const vol = Math.round(clamp01(v) * 100) / 100
-  try {
-    window.localStorage.setItem(VOLUME_KEY, String(vol))
-  } catch {
-    /* ignore */
-  }
   applyVolume(vol)
   setState({ volume: vol })
 }
@@ -118,7 +100,8 @@ export function initBackgroundAudio() {
   if (started || typeof window === 'undefined') return
   started = true
 
-  setState({ volume: readSavedVolume() })
+  // always 100% on a fresh load
+  setState({ volume: DEFAULT_VOLUME })
 
   audio = new Audio(BGM_SRC)
   audio.loop = true
