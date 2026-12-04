@@ -33,7 +33,6 @@ What works, what is only tested locally, and what still needs setup. Nothing bel
 - Emailing any address other than the Resend account owner's needs a **verified sending domain** in Resend.
 - Confirm `MERCHANT_OWNER_ADDRESSES` in Vercel (see [Vercel environment variables](#vercel-environment-variables)). If it is unset, the shop wallet is the owner.
 - Confirm the default shop hours (10:00 to 20:00 India time).
-- The treasury contract is not verified on Blockscout (see [Smart contract](#smart-contract)).
 
 ---
 
@@ -295,18 +294,29 @@ Open <https://naikidukaan.vercel.app/api/health> in a browser. It shows only yes
 
 ## Smart contract
 
-`NaiKiDukaanTreasury` is a small USDC payout vault deployed on Arc Testnet (chain ID `5042002`).
+[![Contract Verified](https://img.shields.io/badge/Contract-Verified-2ea44f?style=for-the-badge&logo=ethereum&logoColor=white)](https://explorer.testnet.arc.io/address/0xf5e04c5288200f4bAd2fAc406389eAF67500811c?tab=contract)
 
-- Address: `0xf5e04c5288200f4bAd2fAc406389eAF67500811c`
-- Deployment transaction: `0xebeb7307b229ccae3f99772b7dc8b5db4d9dde1923971ccabe92d39bf0b5c665`
-- Source: [`contracts/NaiKiDukaanTreasury.sol`](contracts/NaiKiDukaanTreasury.sol)
-- **Blockscout verification: not verified.** As of 3 Dec 2026 the Arc Testnet explorer shows no verified source for this address. Steps to verify it are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#verifying-the-contract-on-blockscout).
+✅ **Contract source code verified (exact match)** on Arc Testnet Blockscout. [Open the Contract tab](https://explorer.testnet.arc.io/address/0xf5e04c5288200f4bAd2fAc406389eAF67500811c?tab=contract) to read the published source and ABI.
+
+`NaiKiDukaanTreasury` is a small USDC payout vault deployed on Arc Testnet.
+
+- **Contract:** `NaiKiDukaanTreasury`
+- **Address:** [`0xf5e04c5288200f4bAd2fAc406389eAF67500811c`](https://explorer.testnet.arc.io/address/0xf5e04c5288200f4bAd2fAc406389eAF67500811c?tab=contract)
+- **Network:** Arc Testnet, chain ID `5042002`
+- **Verification:** ✅ Contract source code verified (exact match), as shown by the explorer on 4 Dec 2026
+- **Compiler:** `v0.8.28+commit.7893614a`
+- **EVM version:** `paris`
+- **Optimizer:** enabled, 200 runs
+- **Deployment transaction:** `0xebeb7307b229ccae3f99772b7dc8b5db4d9dde1923971ccabe92d39bf0b5c665`
+- **Source in this repository:** [`contracts/NaiKiDukaanTreasury.sol`](contracts/NaiKiDukaanTreasury.sol)
+
+> **What "verified" means.** Source verification confirms that the published source code matches the bytecode deployed at this address. It is **not a security audit**, and it does not say the contract is free of bugs. This contract has had no independent audit.
 
 What it does: anyone can call `sweep()` to push the contract's whole USDC balance to the fixed treasury wallet. Only that treasury wallet can call `withdraw(to, amount)` to pay USDC out, or `rescueToken(...)` to recover another token. It has no `approve` or `transferFrom` logic.
 
 **Customer payments do not go through this contract.** They go straight to the shop wallet. The contract is not used for bookings or refunds. Refunds are plain USDC transfers from the shop wallet that the server verifies (see [Refunds](#refunds)).
 
-The address and transaction above come from the Arc Studio deployment record in `contracts/contract-metadata/NaiKiDukaanTreasury.json` and were checked against Arc Testnet. Full details, including constructor arguments and compiler settings, are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The address and transaction come from the Arc Studio deployment record in `contracts/contract-metadata/NaiKiDukaanTreasury.json` and were checked against Arc Testnet. More detail, including constructor arguments, is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Current limitations
 
@@ -318,7 +328,7 @@ The address and transaction above come from the Arc Studio deployment record in 
 - **Feedback email needs a verified sending domain for other recipients:** with `RESEND_API_KEY` and `FEEDBACK_TO_EMAIL` set but no verified domain, Resend only delivers to the Resend account owner's own address; anything else is refused and shown as "Email not sent". Reports are always saved and readable in the dashboard. Reports contain what the customer typed (and a wallet only if they chose to share it); they are kept until the owner deletes them in the database. Only a keyed hash and a timestamp are kept for the rate limit.
 - **Notifications are in-app only** (My Bookings). There is no email or SMS.
 - **Testnet only:** the app and contract run on Arc Testnet. Nothing here has been prepared or reviewed for mainnet.
-- The contract has had no independent audit and has no automated tests in this repository. It is not verified on Blockscout yet.
+- The contract has had no independent audit and has no automated tests in this repository. Its source is verified on Blockscout, which is not an audit.
 - The booking server has an integration test (`bun run test:api`) but no independent security review.
 - The booking, merchant and receipt screens are English only.
 
