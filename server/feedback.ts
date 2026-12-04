@@ -1,12 +1,16 @@
 /**
  * Help & Feedback: POST /api/feedback. Open to everyone (no sign-in needed), so it is
- * guarded by server-side validation, a hidden honeypot field and a rate limit. The report
- * is emailed to the admin address held in server configuration (never sent to the browser).
- * "sent" is returned only after the email provider confirms delivery to its queue.
+ * guarded by server-side validation, a hidden honeypot field and a rate limit.
+ *
+ * Every valid report is SAVED in the database first and shown to the shop owner in the
+ * dashboard. Emailing it to the admin address held in server configuration is a separate,
+ * optional step: the response says `saved` and `emailSent` independently, and `emailSent`
+ * is true only after the email provider accepted the message.
  */
 import { createHmac, randomBytes } from 'node:crypto'
 import type { Deps } from './deps.js'
 import { HttpError, json, readJson } from './http.js'
+import { requireOwner } from './merchant.js'
 
 const CATEGORIES = {
   bug: 'Bug report',
@@ -41,17 +45,13 @@ function senderHash(req: Request, secret: string): string {
   return createHmac('sha256', secret).update(`feedback:${fwd}`).digest('hex').slice(0, 32)
 }
 
-export interface FeedbackConfigStatus {
-  ok: boolean
-}
-
 export async function submitFeedback(req: Request, wallet: string | null, deps: Deps): Promise<Response> {
   const { sql, config, mailer } = deps
   if (Number(req.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) throw new HttpError(413, 'That report is too long.')
   const body = await readJson(req)
 
   // Honeypot: real people never see or fill this field. Bots get a quiet success and nothing is sent.
-  if (typeof body.website === 'string' && body.website.trim() !== '') return json({ sent: true, reportId: 'FB-00000000' })
+  if (typeof body.website === 'string' && body.website.trim() !== '') return json({ saved: true, emailSent: false, emailStatus: 'not_attempted', reportId: 'FB-00000000' })
 
   const category = typeof body.category === 'string' && body.category in CATEGORIES ? (body.category as Category) : null
   if (!category) throw new HttpError(400, 'Choose a category.')
@@ -84,10 +84,7 @@ export async function submitFeedback(req: Request, wallet: string | null, deps: 
   // never from the request body, so it cannot be faked.
   const includeWallet = body.includeWallet === true && wallet !== null
 
-  // Not configured: say so honestly and do not use up the sender's allowance.
-  if (!config.feedbackTo || !config.feedbackFrom || !config.resendApiKey) {
-    throw new HttpError(503, 'Feedback email is not set up on this site yet, so your report was not sent.')
-  }
+  const emailConfigured = Boolean(config.feedbackTo && config.feedbackFrom && config.resendApiKey)
 
   // Rate limit by a keyed hash of the sender's network address (the address itself is never stored).
   const who = senderHash(req, config.sessionSecret)
@@ -99,42 +96,97 @@ export async function submitFeedback(req: Request, wallet: string | null, deps: 
   await sql`insert into feedback_attempts (sender_hash) values (${who})`
 
   const reportId = `FB-${randomBytes(4).toString('hex').toUpperCase()}`
-  const lines = [
-    `Report ${reportId}`,
-    `Category: ${CATEGORIES[category]}`,
-    `Title: ${title}`,
-    '',
-    'Description:',
-    description,
-  ]
-  if (isBug && (steps || expected || actual)) {
-    lines.push('', 'Steps to reproduce:', steps || '(not given)', '', 'Expected result:', expected || '(not given)', '', 'Actual result:', actual || '(not given)')
-  }
-  lines.push(
-    '',
-    '--- Details from the sender (not verified) ---',
-    `Reply email: ${email || '(not given)'}`,
-    `Booking reference: ${bookingRef || '(not given)'}`,
-    `Wallet address: ${includeWallet ? wallet : '(not shared)'}`,
-    '',
-    '--- Technical details (automatic) ---',
-    `Page: ${tech.page || '(unknown)'}`,
-    `Language: ${tech.language || '(unknown)'}`,
-    `Browser: ${tech.browser || '(unknown)'}`,
-    `Device: ${tech.device || '(unknown)'}`,
-    `App version: ${tech.appVersion || '(unknown)'}`,
-    `Received: ${deps.now().toISOString()}`,
-  )
+  const walletValue = includeWallet ? wallet : null
 
-  const result = await mailer.send({
-    to: config.feedbackTo,
-    from: config.feedbackFrom,
-    subject: `[NaiKiDukaan] ${CATEGORIES[category]}: ${title}`.slice(0, 150),
-    text: lines.join('\n'),
-    replyTo: email || undefined,
-  })
-  if (!result.ok) {
-    throw new HttpError(502, 'We could not send your report right now, so it was NOT sent. Please try again later.')
+  // 1. Save first. If this fails the sender is told the report was NOT saved.
+  await sql`
+    insert into feedback_reports (id, category, title, description, steps, expected, actual, reply_email, booking_ref, wallet, tech)
+    values (${reportId}, ${category}, ${title}, ${description}, ${steps || null}, ${expected || null}, ${actual || null},
+            ${email || null}, ${bookingRef || null}, ${walletValue}, ${sql.json(tech)})`
+
+  // 2. Optionally email it. A failure here never loses the report and is never reported as success.
+  let emailStatus: 'sent' | 'failed' | 'not_configured' = 'not_configured'
+  if (emailConfigured) {
+    const lines = [
+      `Report ${reportId}`,
+      `Category: ${CATEGORIES[category]}`,
+      `Title: ${title}`,
+      '',
+      'Description:',
+      description,
+    ]
+    if (isBug && (steps || expected || actual)) {
+      lines.push('', 'Steps to reproduce:', steps || '(not given)', '', 'Expected result:', expected || '(not given)', '', 'Actual result:', actual || '(not given)')
+    }
+    lines.push(
+      '',
+      '--- Details from the sender (not verified) ---',
+      `Reply email: ${email || '(not given)'}`,
+      `Booking reference: ${bookingRef || '(not given)'}`,
+      `Wallet address: ${walletValue ?? '(not shared)'}`,
+      '',
+      '--- Technical details (automatic) ---',
+      `Page: ${tech.page || '(unknown)'}`,
+      `Language: ${tech.language || '(unknown)'}`,
+      `Browser: ${tech.browser || '(unknown)'}`,
+      `Device: ${tech.device || '(unknown)'}`,
+      `App version: ${tech.appVersion || '(unknown)'}`,
+      `Received: ${deps.now().toISOString()}`,
+    )
+    const result = await mailer.send({
+      to: config.feedbackTo!,
+      from: config.feedbackFrom!,
+      subject: `[NaiKiDukaan] ${CATEGORIES[category]}: ${title}`.slice(0, 150),
+      text: lines.join('\n'),
+      replyTo: email || undefined,
+    })
+    emailStatus = result.ok ? 'sent' : 'failed'
   }
-  return json({ sent: true, reportId })
+  await sql`
+    update feedback_reports set email_status = ${emailStatus}, emailed_at = ${emailStatus === 'sent' ? deps.now() : null}, updated_at = now()
+    where id = ${reportId}`
+
+  return json({ saved: true, reportId, emailSent: emailStatus === 'sent', emailStatus })
+}
+
+// ---- shop owner: private list of saved reports ------------------------------------------------
+
+const STATUSES = ['new', 'read', 'resolved'] as const
+
+function reportDto(r: Record<string, unknown>) {
+  return {
+    id: String(r.id),
+    category: String(r.category),
+    title: String(r.title),
+    description: String(r.description),
+    steps: (r.steps as string | null) ?? null,
+    expected: (r.expected as string | null) ?? null,
+    actual: (r.actual as string | null) ?? null,
+    replyEmail: (r.reply_email as string | null) ?? null,
+    bookingRef: (r.booking_ref as string | null) ?? null,
+    wallet: (r.wallet as string | null) ?? null,
+    tech: (r.tech ?? {}) as Record<string, string>,
+    status: String(r.status),
+    emailStatus: String(r.email_status),
+    createdAt: new Date(r.created_at as string).toISOString(),
+  }
+}
+
+/** GET /api/merchant/feedback (owner only) */
+export async function listFeedback(wallet: string | null, deps: Deps): Promise<Response> {
+  requireOwner(wallet, deps)
+  const rows = await deps.sql`select * from feedback_reports order by (status = 'new') desc, created_at desc limit 200`
+  const [{ n }] = await deps.sql`select count(*)::int as n from feedback_reports where status = 'new'`
+  return json({ reports: rows.map(reportDto), newCount: n })
+}
+
+/** POST /api/merchant/feedback/:id/status {status} (owner only) */
+export async function setFeedbackStatus(req: Request, id: string, wallet: string | null, deps: Deps): Promise<Response> {
+  requireOwner(wallet, deps)
+  const body = await readJson(req)
+  const status = typeof body.status === 'string' && (STATUSES as readonly string[]).includes(body.status) ? body.status : null
+  if (!status) throw new HttpError(400, 'Status must be new, read or resolved.')
+  const rows = await deps.sql`update feedback_reports set status = ${status}, updated_at = now() where id = ${id} returning *`
+  if (rows.length === 0) throw new HttpError(404, 'Report not found.')
+  return json({ report: reportDto(rows[0]) })
 }

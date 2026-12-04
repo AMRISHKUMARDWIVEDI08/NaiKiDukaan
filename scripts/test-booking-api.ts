@@ -69,7 +69,7 @@ const sql = createSql(dbUrl)
 const deps: Deps = { sql, chain: fakeChain, mailer: fakeMailer, config, now: () => new Date() }
 const app = createApp(deps)
 
-await sql`truncate notifications, bookings, auth_nonces, feedback_attempts cascade`
+await sql`truncate notifications, bookings, auth_nonces, feedback_attempts, feedback_reports cascade`
 
 // ---- tiny client -------------------------------------------------------------
 class Client {
@@ -321,10 +321,10 @@ const report = { category: 'bug', title: 'Slots do not load', description: 'The 
 for (const bad of [{ ...report, category: 'nope' }, { ...report, title: 'x' }, { ...report, description: 'short' }, { ...report, email: 'not an email' }, { ...report, bookingRef: 'hello' }, { ...report, email: 'a@b.c, evil@x.com' }]) {
   assert.equal((await fb(anon, bad)).status, 400)
 }
-assert.equal(mailbox.length, 0); ok('invalid reports are rejected by the server and nothing is emailed')
+assert.equal(mailbox.length, 0); assert.equal((await sql`select count(*)::int as n from feedback_reports`)[0].n, 0); ok('invalid reports are rejected by the server: nothing saved, nothing emailed')
 
 const sent = await fb(anon, { ...report, email: 'user@example.com', bookingRef: 'bk-abc123-x1y2', steps: '1. Open cart', expected: 'Slots show', actual: 'Empty' })
-assert.equal(sent.status, 200); assert.equal(sent.body.sent, true); assert.match(sent.body.reportId, /^FB-[0-9A-F]{8}$/)
+assert.equal(sent.status, 200); assert.equal(sent.body.saved, true); assert.equal(sent.body.emailSent, true); assert.equal(sent.body.emailStatus, 'sent'); assert.match(sent.body.reportId, /^FB-[0-9A-F]{8}$/)
 assert.equal(mailbox.length, 1); const mail = mailbox[0]
 assert.equal(mail.to, 'admin@feedback-test.invalid'); assert.equal(mail.replyTo, 'user@example.com'); assert.match(mail.subject, /^\[NaiKiDukaan\] Bug report: Slots do not load$/)
 for (const needle of ['Steps to reproduce', '1. Open cart', 'BK-ABC123-X1Y2', 'Page: cart', 'Browser: Chrome 120', 'Device: mobile', 'App version: abc1234']) assert.ok(mail.text.includes(needle), needle)
@@ -345,16 +345,37 @@ assert.equal(inject.status, 200); assert.equal(mailbox[6].subject.includes('\n')
 
 const before = mailbox.length
 const trap = await fb(anon, { ...report, website: 'http://spam.example' }, 8)
-assert.equal(trap.status, 200); assert.equal(mailbox.length, before); ok('honeypot: bots get a quiet success and no email is sent')
+const rowsBefore = (await sql`select count(*)::int as n from feedback_reports`)[0].n
+assert.equal(trap.status, 200); assert.equal(mailbox.length, before); assert.equal(trap.body.emailSent, false); assert.equal((await sql`select count(*)::int as n from feedback_reports`)[0].n, rowsBefore); ok('honeypot: bots get a quiet success; nothing is saved or emailed')
 
 mailFails = true
 const down = await fb(anon, report, 9)
-assert.equal(down.status, 502); assert.equal(down.body.sent, undefined); assert.match(down.body.error, /NOT sent/); ok('provider failure -> clear error, never "sent"')
+assert.equal(down.status, 200); assert.equal(down.body.saved, true); assert.equal(down.body.emailSent, false); assert.equal(down.body.emailStatus, 'failed')
+const failedRow = (await sql`select email_status, emailed_at from feedback_reports where id = ${down.body.reportId}`)[0]
+assert.equal(failedRow.email_status, 'failed'); assert.equal(failedRow.emailed_at, null); ok('email provider failure: report is still SAVED, and email is reported as NOT sent')
 mailFails = false
 
-const noMailConfig = createApp({ ...deps, config: { ...config, resendApiKey: null } })
+const noMailConfig = createApp({ ...deps, config: { ...config, resendApiKey: null, feedbackFrom: null } })
+const mailCount = mailbox.length
 const noCfg = await noMailConfig(new Request(`${ORIGIN}/api/feedback`, { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, ...ip(10) }, body: JSON.stringify(report) }))
-assert.equal(noCfg.status, 503); assert.equal(((await noCfg.json()) as { sent?: boolean }).sent, undefined); ok('missing email settings -> clear error, nothing claimed as sent')
+const noCfgBody = (await noCfg.json()) as { saved?: boolean; emailSent?: boolean; emailStatus?: string; reportId?: string }
+assert.equal(noCfg.status, 200); assert.equal(noCfgBody.saved, true); assert.equal(noCfgBody.emailSent, false); assert.equal(noCfgBody.emailStatus, 'not_configured'); assert.equal(mailbox.length, mailCount)
+assert.equal((await sql`select email_status from feedback_reports where id = ${noCfgBody.reportId ?? ""}`)[0].email_status, 'not_configured'); ok('email not set up (no verified sender): report saved, "email sent" is false, nothing contacted')
+
+// private admin view
+assert.equal((await anon.call('GET', '/api/merchant/feedback')).status, 403)
+assert.equal((await a.call('GET', '/api/merchant/feedback')).status, 403); ok('feedback reports are hidden from anonymous visitors and customers')
+const adminList = await m.call('GET', '/api/merchant/feedback')
+assert.equal(adminList.status, 200); assert.ok(adminList.body.reports.length >= 8); assert.equal(adminList.body.newCount, adminList.body.reports.filter((r: { status: string }) => r.status === 'new').length)
+const first = adminList.body.reports.find((r: { id: string }) => r.id === sent.body.reportId)
+assert.equal(first.title, 'Slots do not load'); assert.equal(first.replyEmail, 'user@example.com'); assert.equal(first.bookingRef, 'BK-ABC123-X1Y2'); assert.equal(first.wallet, null); assert.equal(first.tech.browser, 'Chrome 120'); assert.equal(first.emailStatus, 'sent')
+const walletReport = adminList.body.reports.find((r: { wallet: string | null }) => r.wallet)
+assert.equal(walletReport.wallet, alice.address.toLowerCase()); ok('shop owner sees saved reports with details; wallet only where the sender opted in')
+assert.equal(JSON.stringify(adminList.body).includes('203.0.113'), false); ok('no network address is stored or shown with reports')
+assert.equal((await b.call('POST', `/api/merchant/feedback/${first.id}/status`, { status: 'read' })).status, 403)
+assert.equal((await m.call('POST', `/api/merchant/feedback/${first.id}/status`, { status: 'bogus' })).status, 400)
+assert.equal((await m.call('POST', `/api/merchant/feedback/FB-00000001/status`, { status: 'read' })).status, 404)
+assert.equal((await m.call('POST', `/api/merchant/feedback/${first.id}/status`, { status: 'resolved' })).body.report.status, 'resolved'); ok('only the owner can change a report status (new / read / resolved)')
 
 const results: number[] = []
 for (let i = 0; i < 7; i++) results.push((await fb(anon, report, 50)).status)
@@ -367,7 +388,7 @@ assert.deepEqual(Object.keys(attempt[0]).sort(), ['created_at', 'id', 'sender_ha
 // ---- 12. diagnostics: health, missing settings, missing migrations, unreachable database ------
 const health = await anon.call('GET', '/api/health')
 assert.equal(health.status, 200); assert.equal(health.body.ok, true); assert.equal(health.body.migrationsApplied, true); assert.equal(health.body.feedbackEmail, true)
-assert.deepEqual(Object.values(health.body.tables), [true, true, true, true, true]); ok('health reports database, all tables and email setup')
+assert.deepEqual(Object.values(health.body.tables), [true, true, true, true, true, true]); ok('health reports database, all tables and email setup')
 assert.equal(JSON.stringify(health.body).includes(dbUrl), false); assert.equal(JSON.stringify(health.body).includes('feedback-test.invalid'), false); ok('health never reveals secrets or addresses')
 
 await sql.unsafe('drop database if exists nkd_empty_test'); await sql.unsafe('create database nkd_empty_test')
@@ -393,7 +414,13 @@ assert.equal(deadHealth.database, false); assert.equal(deadHealth.ok, false)
 await deadSql.end({ timeout: 1 })
 
 // The serverless entry point with NO settings at all (what a fresh Vercel project looks like)
-const { default: handler } = await import('../server/node.js')
+const { default: handler, resolveApiUrl } = await import('../server/node.js')
+assert.equal(resolveApiUrl('/api/auth/nonce'), '/api/auth/nonce')
+assert.equal(resolveApiUrl('/api/index?route=auth/nonce'), '/api/auth/nonce')
+assert.equal(resolveApiUrl('/api/index?route=bookings%2FBK-1%2Fverify-payment'), '/api/bookings/BK-1/verify-payment')
+assert.equal(resolveApiUrl('/api/index?route=slots&date=2026-12-06'), '/api/slots?date=2026-12-06')
+assert.equal(resolveApiUrl('/api/index?route=merchant/customers/0xabc/photo&v=3'), '/api/merchant/customers/0xabc/photo?v=3')
+assert.equal(resolveApiUrl('/api/slots?route=x'), '/api/slots?route=x'); ok('Vercel rewrite: /api/index?route=<path> maps back to the original nested API path')
 const saved = { d: process.env.DATABASE_URL, s: process.env.SESSION_SECRET }
 delete process.env.DATABASE_URL; delete process.env.SESSION_SECRET
 const run = async (url: string) => {

@@ -5,14 +5,14 @@
 import type { Deps } from './deps.js'
 import { json } from './http.js'
 
-const TABLES = ['bookings', 'notifications', 'auth_nonces', 'customer_profiles', 'feedback_attempts'] as const
+const TABLES = ['bookings', 'notifications', 'auth_nonces', 'customer_profiles', 'feedback_attempts', 'feedback_reports'] as const
 
 export async function health(deps: Deps): Promise<Response> {
   const { sql, config } = deps
   let database = false
   const tables: Record<string, boolean> = Object.fromEntries(TABLES.map(t => [t, false]))
   try {
-    const rows = await sql`select table_name from information_schema.tables where table_schema = 'public' and table_name in ('bookings', 'notifications', 'auth_nonces', 'customer_profiles', 'feedback_attempts')`
+    const rows = await sql`select table_name from information_schema.tables where table_schema = 'public' and table_name in ('bookings', 'notifications', 'auth_nonces', 'customer_profiles', 'feedback_attempts', 'feedback_reports')`
     database = true
     for (const r of rows) tables[String(r.table_name)] = true
   } catch {

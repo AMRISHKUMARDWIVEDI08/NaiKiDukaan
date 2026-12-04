@@ -18,6 +18,22 @@ async function readBody(req: IncomingMessage & { body?: unknown }): Promise<stri
   return Buffer.concat(chunks).toString('utf8')
 }
 
+/**
+ * The real API path. Normally req.url is the original path (/api/auth/nonce). When vercel.json
+ * rewrites /api/* to this function, the original sub-path arrives as ?route=auth/nonce, so it
+ * is put back here and the helper query parameter is removed.
+ */
+export function resolveApiUrl(rawUrl: string): string {
+  const u = new URL(rawUrl, 'http://local')
+  const route = u.searchParams.get('route')
+  if (route !== null && (u.pathname === '/api/index' || u.pathname === '/api' || u.pathname === '/api/')) {
+    u.searchParams.delete('route')
+    const sub = route.replace(/^\/+|\/+$/g, '')
+    return (sub ? `/api/${sub}` : '/api') + u.search
+  }
+  return u.pathname + u.search
+}
+
 function send(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status
   res.setHeader('content-type', 'application/json; charset=utf-8')
@@ -33,7 +49,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       } catch (e) {
         if (!(e instanceof ConfigError)) throw e
         // Missing settings: say exactly which (names only) instead of a vague failure.
-        const path = (req.url ?? '').split('?')[0].replace(/\/+$/, '')
+        const path = resolveApiUrl(req.url ?? '/').split('?')[0].replace(/\/+$/, '')
         if (path === '/api/health') return send(res, 200, { ok: false, configured: false, missing: e.missing })
         return send(res, 503, {
           error: 'The booking service is not set up on this site yet. The shop owner needs to add the server settings in Vercel.',
@@ -45,7 +61,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const host = (req.headers['x-forwarded-host'] as string | undefined) ?? req.headers.host ?? 'localhost'
     const headers = new Headers()
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
-    const request = new Request(`https://${host}${req.url ?? '/'}`, { method: req.method, headers, body: await readBody(req) })
+    const request = new Request(`https://${host}${resolveApiUrl(req.url ?? '/')}`, { method: req.method, headers, body: await readBody(req) })
     const response = await app(request)
     res.statusCode = response.status
     response.headers.forEach((value, key) => {

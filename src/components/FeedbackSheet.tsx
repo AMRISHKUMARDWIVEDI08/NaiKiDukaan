@@ -12,6 +12,7 @@ import {
   closeFeedback,
   collectTech,
   sendFeedback,
+  type FeedbackResult,
   useFeedbackSheet,
   type FeedbackCategory,
 } from '@/lib/feedback'
@@ -49,7 +50,7 @@ function Form({ initial, page, onDone }: { initial: FeedbackCategory; page: stri
   const [touched, setTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sentId, setSentId] = useState<string | null>(null)
+  const [result, setResult] = useState<FeedbackResult | null>(null)
 
   const valid = title.trim().length >= 3 && description.trim().length >= 10
 
@@ -73,8 +74,9 @@ function Form({ initial, page, onDone }: { initial: FeedbackCategory; page: stri
         website,
         tech: collectTech(page, lang),
       })
-      if (r.sent === true) setSentId(r.reportId)
-      else setError('The report could not be confirmed as sent. Please try again.')
+      // "saved" comes from the server only after the database confirmed it; email is reported separately
+      if (r.saved === true) setResult(r)
+      else setError('The report could not be confirmed as saved. Please try again.')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not send your report. Please try again.')
     } finally {
@@ -82,13 +84,19 @@ function Form({ initial, page, onDone }: { initial: FeedbackCategory; page: stri
     }
   }
 
-  if (sentId) {
+  if (result) {
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
         <CheckCircle2 className="size-12" style={{ color: 'var(--success)' }} aria-hidden="true" />
         <h3 className="display text-xl font-bold" style={{ color: 'var(--ink)' }} role="status">{t('help.sent')}</h3>
         <p className="text-[14px]" style={{ color: 'var(--muted)' }}>{t('help.sentBody')}</p>
-        <p className="mono text-[16px] font-bold" style={{ color: 'var(--accent)' }}>{sentId}</p>
+        <p className="mono text-[16px] font-bold" style={{ color: 'var(--accent)' }}>{result.reportId}</p>
+        <div className="w-full rounded-xl px-4 py-3 text-left flex flex-col gap-1" style={{ background: result.emailSent ? 'rgba(90,173,122,0.1)' : 'rgba(230,193,104,0.08)', border: `1px solid ${result.emailSent ? 'rgba(90,173,122,0.35)' : 'var(--border-strong)'}` }}>
+          <p className="text-[14px] font-bold" style={{ color: result.emailSent ? 'var(--success)' : 'var(--accent)' }}>
+            {result.emailSent ? t('help.emailSent') : t('help.emailNotSent')}
+          </p>
+          {!result.emailSent && <p className="text-[13px]" style={{ color: 'var(--ink-2)' }}>{t('help.emailWhy')}</p>}
+        </div>
         <button onClick={onDone} className="mt-2 w-full rounded-xl text-[15px] font-bold" style={{ minHeight: '52px', background: 'var(--platinum-gradient)', color: '#06130E' }}>
           {t('help.done')}
         </button>

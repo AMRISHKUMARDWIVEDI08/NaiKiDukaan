@@ -22,6 +22,7 @@ import { NAME_FALLBACK } from '@/lib/receipt'
 import { useSession } from '@/lib/session'
 import { formatIst } from '@/shared/schedule'
 import { Avatar } from './Avatar'
+import { MerchantFeedback } from './MerchantFeedback'
 import { MerchantRefund } from './MerchantRefund'
 
 const EXPLORER_TX = 'https://explorer.testnet.arc.io/tx/'
@@ -257,6 +258,8 @@ export function MerchantScreen() {
           </div>
         ))}
       </section>
+
+      <MerchantFeedback />
     </div>
   )
 }

@@ -45,7 +45,7 @@ Live site: <https://naikidukaan.vercel.app/>
 - **Shop confirmation:** a paid booking stays "Awaiting shop confirmation" until the shop confirms or declines it. Confirming keeps the slot reserved. Declining releases the slot and sets the payment to Refund pending.
 - **Notifications:** customers see in-app updates in My Bookings when payment is verified and when the shop confirms, declines or refunds. My Bookings refreshes on its own every few seconds.
 - **Downloadable payment receipts:** after payment is verified, the success screen and each paid booking offer "Download PDF" and "Save as JPEG". The receipt names the customer under "Billed to" and shows the booking reference, services, appointment (India time), amount in USDC, "Payment verified", Arc Testnet, payer wallet, the full transaction hash with an Arc Explorer link, and the payment time. Files are named like `NaiKiDukaan-Receipt-Customer-Name-BK-REFERENCE.pdf`. It is a payment receipt, not a tax invoice: the app has no GST or tax-registration details and does not invent any. The appointment status is shown separately: payment verified does not mean the shop has confirmed. Pending, failed and refunded payments get no paid receipt.
-- **Help & Feedback:** a card in the Profile tab (below the wallet details) and a "Report a bug" link in the footer open a bottom-sheet form. The customer picks Bug report, Payment issue, Booking issue or Suggestion, adds a title and description (bug reports can add steps to reproduce and expected versus actual result), and may add a reply email and a booking reference. Only the page, language, browser, device type and app version are attached automatically. The wallet address is included only if the customer ticks a box while signed in; profile photos, transaction details and other personal data are never attached. The report is emailed to the shop admin from the server. "Report sent" appears only after the email provider accepts the message; if sending fails or email is not set up, the form says so. Spam is limited by server-side validation, a hidden honeypot field and a rate limit of 5 reports per hour per sender. Available in all six languages.
+- **Help & Feedback:** a card in the Profile tab (below the wallet details) and a "Report a bug" link in the footer open a bottom-sheet form. The customer picks Bug report, Payment issue, Booking issue or Suggestion, adds a title and description (bug reports can add steps to reproduce and expected versus actual result), and may add a reply email and a booking reference. Only the page, language, browser, device type and app version are attached automatically. The wallet address is included only if the customer ticks a box while signed in; profile photos and transaction details are never attached. **Every valid report is saved securely in the database first** and appears in the shop owner's **Merchant dashboard > Feedback reports** (private; owner wallet only), where it can be marked read or resolved. **Emailing it to the admin is a separate, optional step**: the form shows "Report saved" and, separately, "Email sent" or "Email not sent". Email is reported as sent only when the email provider accepts it; without a verified sender the report is still saved and the form says the email was not sent. Spam is limited by server-side validation, a hidden honeypot field and a rate limit of 5 reports per hour per sender. Available in all six languages.
 - **Treasury** screen with live balances, transfer history and charts.
 - **Six languages** for the main screens: English, Hindi, Punjabi, Bengali, Tamil and Telugu. The booking, merchant and receipt screens are English only.
 - **Background music** with an ON/OFF button (your choice is remembered in the browser) and a separate volume knob.
@@ -92,10 +92,11 @@ The payment contract flow sends USDC straight to the shop wallet and has no refu
 │   ├── shared/                 Code shared with the server: shop hours and India
 │   │                           time helpers, API types, sign-in message
 │   └── lib/                    API client, wallet session, receipts, music, i18n
-├── api/[...path].ts            Vercel serverless entry for every /api request
+├── api/index.ts                Vercel serverless entry; vercel.json rewrites every /api/* request to it
 ├── server/                     Booking API: sign-in, slots, bookings, payment and
 │                               refund verification on Arc Testnet, merchant actions
 ├── supabase/migrations/        Database schema with row level security
+├── vercel.json                 Rewrites /api/* to the one serverless function
 ├── scripts/                    migrate.ts, API integration test, Arc Studio deploy helpers
 ├── public/                     Banner, service artwork, audio
 ├── contracts/                  Treasury contract source and Arc Studio deployment record
@@ -153,11 +154,13 @@ Names only, never values. `.env` is gitignored: do not commit it. See `.env.exam
 - `ARC_RPC_URL` (optional): Arc Testnet RPC the server reads transactions from. Defaults to the public Arc Testnet RPC.
 - `ALLOWED_ORIGINS` (optional): comma-separated site origins allowed to sign in, for example `https://naikidukaan.vercel.app`.
 
-**Help & Feedback email (server only; all three are required for the form to send)**
+**Help & Feedback email (server only; optional, reports are saved and shown in the dashboard without it)**
+
+All three are needed to also email reports. With any missing, reports are still saved and the form says the email was not sent.
 
 - `RESEND_API_KEY`: API key from [Resend](https://resend.com), the email provider. Keep it secret.
 - `FEEDBACK_FROM_EMAIL`: the sender shown on report emails, for example `NaiKiDukaan <reports@yourdomain.com>`. It must be on a domain you have verified in Resend.
-- `FEEDBACK_TO_EMAIL`: the admin address that receives reports. It stays on the server and is never shown on the site.
+- `FEEDBACK_TO_EMAIL`: the admin address that receives emailed reports. It stays on the server and is never shown on the site.
 
 **Website (public values; Vite ships these to the browser, all optional because the code has fallbacks)**
 
@@ -194,7 +197,7 @@ The address and transaction above come from the Arc Studio deployment record in 
 - **Profile photos** are stored in the database (a small re-encoded JPEG per customer). There is no photo moderation, and no way for customers to hide their photo from the shop for a booking they made.
 - **Old bookings:** bookings saved by earlier versions in a browser's local storage are not read and are not moved to the server, because their owner cannot be verified.
 - **Refunds are manual transfers** from the shop wallet (see [Refunds](#refunds)). Funds cannot be reversed automatically, and there is no automatic cancellation policy: a customer can release an unpaid hold, but only the shop cancels a paid booking.
-- **Feedback email needs setup:** until the three email variables are set, the form shows that feedback is not set up and sends nothing. Reports are emailed only; they are not stored in the database (only a keyed hash and a timestamp are kept for the rate limit).
+- **Feedback email needs a verified sender:** until `FEEDBACK_FROM_EMAIL` (on a domain verified in Resend), `RESEND_API_KEY` and `FEEDBACK_TO_EMAIL` are all set, reports are saved and readable in the dashboard but not emailed. Reports contain what the customer typed (and a wallet only if they chose to share it); they are kept until the owner deletes them in the database. Only a keyed hash and a timestamp are kept for the rate limit.
 - **Notifications are in-app only** (My Bookings). There is no email or SMS.
 - **Testnet only:** the app and contract run on Arc Testnet. Nothing here has been prepared or reviewed for mainnet.
 - The contract has had no independent audit and has no automated tests in this repository. It is not verified on Blockscout yet.

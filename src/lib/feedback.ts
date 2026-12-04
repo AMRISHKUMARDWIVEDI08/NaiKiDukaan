@@ -68,4 +68,13 @@ export interface FeedbackInput {
   tech: ReturnType<typeof collectTech>
 }
 
-export const sendFeedback = (input: FeedbackInput) => api<{ sent: boolean; reportId: string }>('/api/feedback', { method: 'POST', body: input })
+export interface FeedbackResult {
+  /** the report is stored securely on the server */
+  saved: boolean
+  /** true only if the email provider accepted the email; separate from `saved` */
+  emailSent: boolean
+  emailStatus: 'sent' | 'failed' | 'not_configured' | 'not_attempted'
+  reportId: string
+}
+
+export const sendFeedback = (input: FeedbackInput) => api<FeedbackResult>('/api/feedback', { method: 'POST', body: input })

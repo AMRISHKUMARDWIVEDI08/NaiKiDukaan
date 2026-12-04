@@ -12,7 +12,7 @@ This page covers how the website is hosted and exactly what is known about the `
 
 ## Booking backend (database and API)
 
-Bookings, sign-in sessions, slots, payment verification, the merchant dashboard and refunds run on the server in `server/`, exposed as one Vercel function at `api/[...path].ts`, with a Postgres database. Nothing about a booking is stored in the browser.
+Bookings, sign-in sessions, slots, payment verification, the merchant dashboard and refunds run on the server in `server/`, exposed as one Vercel function at `api/index.ts`, reached through the rewrite in `vercel.json`, with a Postgres database. Nothing about a booking is stored in the browser.
 
 ### 1. Create the database (Supabase)
 
@@ -69,14 +69,24 @@ In the app, the same problems show as a clear red notice in Profile, Bookings an
 
 1. **Supabase:** create a project. Project Settings > Database > Connection string > **Transaction pooler**: copy the string and put your database password in it. This is `DATABASE_URL`.
 2. **Create the tables** (pick one):
-   - Supabase dashboard > SQL Editor: paste and run each file in `supabase/migrations/`, one at a time, in file-name order: `20261203000000_booking_system.sql`, then `20261203120000_customer_profiles.sql`, then `20261203180000_feedback_rate_limit.sql`. Run each only once.
+   - Supabase dashboard > SQL Editor: paste and run each file in `supabase/migrations/`, one at a time, in file-name order: `20261203000000_booking_system.sql`, then `20261203120000_customer_profiles.sql`, then `20261203180000_feedback_rate_limit.sql`, then `20261204100000_feedback_reports.sql`. Run each only once.
    - Or on your computer: `DATABASE_URL="<the string>" bun run db:migrate` (it skips files already applied).
 3. **Vercel** > Project > Settings > Environment Variables > Production: add `DATABASE_URL`, `SESSION_SECRET` (32+ random characters, for example `openssl rand -base64 32`) and `MERCHANT_OWNER_ADDRESSES` (the shop wallet address that may open the dashboard). Add the three feedback email variables when you set up email.
 4. **Redeploy** the Production deployment (Deployments > the latest > Redeploy), then open `/api/health` and confirm `"ok": true`.
 
-### Help & Feedback email
+### Why every `/api` route needs `vercel.json`
 
-Reports from the Help & Feedback form are emailed by the server through [Resend](https://resend.com) (`POST /api/feedback`). Nothing is sent until you set this up:
+Vercel's file-based catch-all (`api/[...path].ts`) matched only single-segment URLs such as `/api/me` and `/api/slots`. Nested URLs the app calls (`/api/auth/nonce`, `/api/merchant/bookings`, `/api/bookings/<id>/verify-payment`, `/api/profile/photo`) returned Vercel's own "NOT_FOUND" page, which the app showed as "booking service was not found (HTTP 404)". `vercel.json` now rewrites `/api/:path*` to the single function `api/index.ts`, which restores the original path from `?route=` (`server/node.ts`). If you ever see a plain-text "The page could not be found" on an `/api/...` URL, the rewrite is not active in that deployment.
+
+### Help & Feedback: saved first, email optional
+
+Reports from the form are **saved in the `feedback_reports` table first** and shown only to the owner wallet in **Merchant dashboard > Feedback reports**. This works with no email setup. The form reports two separate things: "Report saved" (the database confirmed it) and "Email sent" or "Email not sent" (true only when the provider accepted the email).
+
+To also receive reports by email, set up Resend as below. Without a verified sending domain the report is still saved and the form says the email was not sent.
+
+### Optional: email delivery through Resend
+
+The server can also email each saved report through [Resend](https://resend.com). Nothing is emailed until you set this up:
 
 1. Create a Resend account and **verify a sending domain** (Resend dashboard > Domains > add the DNS records it shows). Per Resend's documentation, you can only send from an address on a verified domain; its shared test sender can deliver only to your own account email, so check their docs before relying on it.
 2. Create an API key (Resend dashboard > API Keys).
@@ -84,9 +94,9 @@ Reports from the Help & Feedback form are emailed by the server through [Resend]
    - `RESEND_API_KEY`: the key from step 2
    - `FEEDBACK_FROM_EMAIL`: for example `NaiKiDukaan <reports@yourdomain.com>` (an address on the verified domain)
    - `FEEDBACK_TO_EMAIL`: the admin address that should receive reports
-4. Apply the database migrations (`bun run db:migrate`). A new table, `feedback_attempts`, holds only a keyed hash of the sender's network address and a timestamp for rate limiting.
+4. Apply the database migrations (`bun run db:migrate`). `feedback_attempts` holds only a keyed hash of the sender's network address and a timestamp for rate limiting; `feedback_reports` holds the saved reports.
 
-Behaviour: the server validates every field, ignores submissions that fill the hidden honeypot field, allows 5 reports per hour per sender (and 60 per hour in total), and returns "sent" only after Resend accepts the message. With any of the three variables missing the form shows that feedback is not set up. Reports are not stored in the database. The wallet address is added only when the customer ticks the box while signed in, and it is read from the server session, not from the request.
+Behaviour: the server validates every field, ignores submissions that fill the hidden honeypot field, allows 5 reports per hour per sender (and 60 per hour in total), saves the report, and then tries the email. It reports the email as sent only after Resend accepts the message. With any of the three variables missing, the report is saved and the form says the email was not sent. The wallet address is added only when the customer ticks the box while signed in, and it is read from the server session, not from the request.
 
 Not done here: no test email was sent, and no email credentials exist in this repository.
 

@@ -10,7 +10,7 @@ import { issueNonce, signOut, verifySignIn } from './auth.js'
 import * as customer from './bookings.js'
 import * as merchant from './merchant.js'
 import * as profile from './profile.js'
-import { submitFeedback } from './feedback.js'
+import { listFeedback, setFeedbackStatus, submitFeedback } from './feedback.js'
 import { requireOwner } from './merchant.js'
 
 interface Ctx {
@@ -44,6 +44,8 @@ const routes: Route[] = [
     run: c => (c.wallet ? json({ address: c.wallet, isMerchant: c.deps.config.owners.includes(c.wallet) }) : json({ address: null, isMerchant: false })),
   },
   { method: 'POST', re: /^\/api\/feedback$/, run: c => submitFeedback(c.req, c.wallet, c.deps) },
+  { method: 'GET', re: /^\/api\/merchant\/feedback$/, run: c => listFeedback(c.wallet, c.deps) },
+  { method: 'POST', re: /^\/api\/merchant\/feedback\/(FB-[0-9A-F]{8})\/status$/, run: c => setFeedbackStatus(c.req, c.m[1], c.wallet, c.deps) },
   { method: 'GET', re: /^\/api\/profile$/, run: c => profile.getProfile(need(c), c.deps) },
   { method: 'PUT', re: /^\/api\/profile$/, run: c => profile.putProfile(c.req, need(c), c.deps) },
   { method: 'GET', re: /^\/api\/profile\/photo$/, run: c => profile.ownPhoto(need(c), c.deps) },
