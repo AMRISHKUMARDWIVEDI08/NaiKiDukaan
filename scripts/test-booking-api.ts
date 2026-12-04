@@ -438,5 +438,24 @@ process.env.SESSION_SECRET = 'short'
 assert.deepEqual((await run('/api/me')).body.missing, ['DATABASE_URL', 'SESSION_SECRET (must be at least 24 characters)']); ok('a too-short session secret is reported')
 if (saved.d) process.env.DATABASE_URL = saved.d; if (saved.s) process.env.SESSION_SECRET = saved.s; else delete process.env.SESSION_SECRET
 
+// ---------- 12. Bookings tab: owner sees everyone, customers see only themselves, views agree ----------
+{
+  const mine = (await m.call('GET', '/api/bookings')).body.bookings as { customerWallet: string }[]
+  assert.ok(mine.every(x => x.customerWallet === merchant.address.toLowerCase())); ok('owner wallet using the customer endpoint sees only its own bookings')
+  const everyone = (await m.call('GET', '/api/merchant/bookings')).body.bookings as { id: string; customerWallet: string; bookingStatus: string; paymentStatus: string; createdAt: string }[]
+  assert.ok(new Set(everyone.map(x => x.customerWallet)).size >= 2); ok('owner dashboard lists bookings from several customers')
+  assert.ok(everyone.every(x => x.createdAt)); ok('owner list carries timestamps')
+  for (const [who, client] of [[alice.address, a], [bob.address, b]] as const) {
+    const own = (await client.call('GET', '/api/bookings')).body.bookings as { id: string; customerWallet: string; bookingStatus: string; paymentStatus: string }[]
+    assert.ok(own.every(x => x.customerWallet === who.toLowerCase())); ok('customer endpoint returns only that wallet')
+    for (const x of own) {
+      const o = everyone.find(e => e.id === x.id)
+      if (o) assert.deepEqual([o.bookingStatus, o.paymentStatus], [x.bookingStatus, x.paymentStatus])
+    }
+    ok('merchant and customer views show identical statuses')
+  }
+  assert.equal((await a.call('GET', '/api/merchant/bookings')).status, 403); ok('customer cannot call the owner list')
+}
+
 console.log(`\n${passed} checks passed`)
 await sql.end()

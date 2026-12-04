@@ -28,6 +28,7 @@ import { useLang } from '@/lib/langContext'
 import { receiptFromBooking } from '@/lib/receipt'
 import { useSession } from '@/lib/session'
 import { formatIst } from '@/shared/schedule'
+import { MerchantScreen } from './MerchantScreen'
 import { ReceiptActions } from './ReceiptActions'
 
 const EXPLORER_TX = 'https://explorer.testnet.arc.io/tx/'
@@ -168,7 +169,7 @@ function BookingCard({ b }: { b: BookingDto }) {
   )
 }
 
-export function BookingsScreen() {
+function CustomerBookings() {
   const { t } = useLang()
   const session = useSession()
   const qc = useQueryClient()
@@ -269,4 +270,16 @@ export function BookingsScreen() {
       )}
     </div>
   )
+}
+
+/**
+ * Bookings tab. For the shop owner (signed in, and allowed by the SERVER's owner list)
+ * it shows every customer's bookings through the merchant dashboard. For everyone else
+ * it shows only that wallet's own bookings. The data itself is filtered by the server:
+ * a customer wallet cannot fetch other customers' bookings even by calling the API directly.
+ */
+export function BookingsScreen() {
+  const session = useSession()
+  if (session.signedIn && session.isMerchant) return <MerchantScreen embedded />
+  return <CustomerBookings />
 }

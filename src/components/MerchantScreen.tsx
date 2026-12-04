@@ -117,7 +117,55 @@ function Details({ b }: { b: BookingDto }) {
   )
 }
 
-export function MerchantScreen() {
+/** Latest of the timestamps the server recorded for a booking (no separate "updated" field). */
+function lastUpdate(b: BookingDto): string {
+  return [b.createdAt, b.paidAt, b.decidedAt, b.refund?.recordedAt].filter((x): x is string => Boolean(x)).sort().pop()!
+}
+
+/** One compact line per booking: latest status plus every recorded timestamp. */
+function HistoryRow({ b }: { b: BookingDto }) {
+  const stamps: [string, string | null | undefined][] = [
+    ['Requested', b.createdAt],
+    ['Paid', b.paidAt],
+    ['Shop decision', b.decidedAt],
+    ['Refund recorded', b.refund?.recordedAt],
+  ]
+  return (
+    <div className="rounded-2xl p-3 flex flex-col gap-1.5" style={card}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="display text-[15px] font-bold break-words" style={{ color: 'var(--ink)' }}>{b.customerName.trim() || NAME_FALLBACK}</p>
+          <p className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>{formatIst(b.slotStart)} · {b.totalUsdc} USDC</p>
+        </div>
+        <span className="mono text-[11px] shrink-0" style={{ color: 'var(--subtle)' }}>{b.id}</span>
+      </div>
+      <p className="text-[12px]" style={{ color: 'var(--ink-2)' }}>
+        Booking: <b>{BOOKING_STATUS_LABEL[b.bookingStatus]}</b> · Payment: <b>{PAYMENT_STATUS_LABEL[b.paymentStatus]}</b>
+      </p>
+      <p className="text-[11px] tabular-nums leading-relaxed" style={{ color: 'var(--subtle)' }}>
+        {stamps.filter(([, v]) => v).map(([k, v]) => `${k} ${formatIst(v!)}`).join(' · ')}
+        {` · Last update ${formatIst(lastUpdate(b))}`}
+      </p>
+      {b.cancelReason && <p className="text-[11px]" style={{ color: 'var(--subtle)' }}>Reason: {b.cancelReason}</p>}
+      {b.refund && (
+        <a href={EXPLORER_TX + b.refund.txHash} target="_blank" rel="noopener noreferrer" className="mono text-[11px] break-all underline" style={{ color: '#5aad7a' }}>
+          Refund {b.refund.amountUsdc} USDC verified: {b.refund.txHash}
+        </a>
+      )}
+    </div>
+  )
+}
+
+function CountTile({ label, n, accent }: { label: string; n: number; accent?: boolean }) {
+  return (
+    <div className="rounded-xl px-2 py-2.5 text-center" style={{ ...card, border: accent && n > 0 ? '1px solid var(--border-strong)' : card.border }}>
+      <p className="display tabular-nums text-[22px] font-bold leading-none" style={{ color: accent && n > 0 ? 'var(--accent)' : 'var(--ink)' }}>{n}</p>
+      <p className="text-[11px] mt-1 leading-tight" style={{ color: 'var(--muted)' }}>{label}</p>
+    </div>
+  )
+}
+
+export function MerchantScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const session = useSession()
   const qc = useQueryClient()
   const data = useMerchantBookings(session.isMerchant)
@@ -169,9 +217,11 @@ export function MerchantScreen() {
   const all = data.data?.bookings ?? []
   const shopWallet = data.data?.merchantWallet ?? ''
   const pending = all.filter(b => b.bookingStatus === 'awaiting_confirmation' && b.paymentStatus === 'paid').sort((a, b) => (a.paidAt ?? '').localeCompare(b.paidAt ?? ''))
-  const refunds = all.filter(b => b.paymentStatus === 'refund_pending')
   const confirmed = all.filter(b => b.bookingStatus === 'confirmed').sort((a, b) => a.slotStart.localeCompare(b.slotStart))
-  const rest = all.filter(b => !pending.includes(b) && !refunds.includes(b) && !confirmed.includes(b))
+  const declinedCancelled = all.filter(b => b.bookingStatus === 'declined' || b.bookingStatus === 'cancelled')
+  const refundsPending = all.filter(b => b.paymentStatus === 'refund_pending')
+  const refunded = all.filter(b => b.paymentStatus === 'refunded')
+  const history = [...all].sort((a, b) => lastUpdate(b).localeCompare(lastUpdate(a)))
 
   const Btn = ({ b, action, label, primary }: { b: BookingDto; action: 'confirm' | 'decline' | 'cancel' | 'complete'; label: string; primary?: boolean }) => (
     <button
@@ -192,16 +242,27 @@ export function MerchantScreen() {
   return (
     <div className="flex flex-col app-container app-narrow px-4 pt-6 pb-28 gap-5">
       <div className="flex items-center justify-between">
-        <h2 className="display font-bold text-xl" style={{ color: 'var(--ink)' }}>Merchant dashboard</h2>
+        <div>
+          <h2 className="display font-bold text-xl" style={{ color: 'var(--ink)' }}>{embedded ? 'Shop bookings' : 'Merchant dashboard'}</h2>
+          {embedded && <p className="text-[12px]" style={{ color: 'var(--muted)' }}>Owner view: all customers. Signed in as the shop owner.</p>}
+        </div>
         <button onClick={() => void refresh()} className="rounded-xl px-3 text-[13px] font-semibold" style={{ minHeight: '44px', ...card, color: 'var(--muted)' }} aria-label="Refresh">↻</button>
       </div>
 
       {data.isLoading && <p className="text-[14px] flex items-center gap-2" style={{ color: 'var(--muted)' }}><Loader2 className="size-4 animate-spin" /> Loading…</p>}
       {data.isError && <p className="text-[14px]" style={{ color: 'var(--danger)' }}>Could not load bookings. {(data.error)?.message}</p>}
 
+      <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Booking counts">
+        <CountTile label="Pending" n={pending.length} accent />
+        <CountTile label="Confirmed" n={confirmed.length} />
+        <CountTile label="Declined / cancelled" n={declinedCancelled.length} />
+        <CountTile label="Refunds pending" n={refundsPending.length} accent />
+        <CountTile label="Refunded" n={refunded.length} />
+      </div>
+
       <section aria-labelledby="pending-h" className="rounded-2xl p-4 flex flex-col gap-3" style={{ ...card, border: '2px solid var(--border-strong)' }}>
         <div className="flex items-center justify-between">
-          <h3 id="pending-h" className="display font-bold text-lg" style={{ color: 'var(--accent)' }}>Pending confirmations</h3>
+          <h3 id="pending-h" className="display font-bold text-lg" style={{ color: 'var(--accent)' }}>Pending confirmation</h3>
           <span className="tabular-nums text-[15px] font-bold px-3 py-0.5 rounded-full" style={{ background: 'rgba(230,193,104,0.15)', color: 'var(--accent)' }}>{pending.length}</span>
         </div>
         <p className="text-[13px]" style={{ color: 'var(--muted)' }}>Payment is verified on Arc Testnet. These customers wait for your decision.</p>
@@ -217,20 +278,8 @@ export function MerchantScreen() {
         ))}
       </section>
 
-      <section aria-labelledby="refund-h" className="flex flex-col gap-3">
-        <h3 id="refund-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>Refunds to process ({refunds.length})</h3>
-        {refunds.length === 0 && <p className="text-[14px]" style={{ color: 'var(--subtle)' }}>No refunds waiting.</p>}
-        {refunds.map(b => (
-          <div key={b.id} className="rounded-2xl p-4 flex flex-col gap-3" style={card}>
-            <Details b={b} />
-            {b.cancelReason && <p className="text-[12px]" style={{ color: 'var(--subtle)' }}>Reason: {b.cancelReason}</p>}
-            <MerchantRefund booking={b} shopWallet={shopWallet} onDone={() => void refresh()} />
-          </div>
-        ))}
-      </section>
-
       <section aria-labelledby="conf-h" className="flex flex-col gap-3">
-        <h3 id="conf-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>Confirmed appointments ({confirmed.length})</h3>
+        <h3 id="conf-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>Confirmed ({confirmed.length})</h3>
         {confirmed.length === 0 && <p className="text-[14px]" style={{ color: 'var(--subtle)' }}>None yet.</p>}
         {confirmed.map(b => (
           <div key={b.id} className="rounded-2xl p-4 flex flex-col gap-3" style={card}>
@@ -243,20 +292,33 @@ export function MerchantScreen() {
         ))}
       </section>
 
-      <section aria-labelledby="hist-h" className="flex flex-col gap-3">
-        <h3 id="hist-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>History ({rest.length})</h3>
-        {rest.map(b => (
-          <div key={b.id} className="rounded-2xl p-4 flex flex-col gap-2" style={card}>
+      <section aria-labelledby="dc-h" className="flex flex-col gap-3">
+        <h3 id="dc-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>Declined / cancelled ({declinedCancelled.length})</h3>
+        {declinedCancelled.length === 0 && <p className="text-[14px]" style={{ color: 'var(--subtle)' }}>None.</p>}
+        {declinedCancelled.map(b => <HistoryRow key={b.id} b={b} />)}
+      </section>
+
+      <section aria-labelledby="refund-h" className="flex flex-col gap-3">
+        <h3 id="refund-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>Refunds pending ({refundsPending.length})</h3>
+        <p className="text-[12px]" style={{ color: 'var(--subtle)' }}>A refund stays pending until its Arc Testnet transaction is verified. Test USDC has no real monetary value.</p>
+        {refundsPending.length === 0 && <p className="text-[14px]" style={{ color: 'var(--subtle)' }}>No refunds waiting.</p>}
+        {refundsPending.map(b => (
+          <div key={b.id} className="rounded-2xl p-4 flex flex-col gap-3" style={card}>
             <Details b={b} />
-            {b.refund && (
-              <div className="text-[13px] rounded-xl p-2" style={{ background: 'rgba(90,173,122,0.1)', border: '1px solid rgba(90,173,122,0.3)' }}>
-                <p className="font-semibold" style={{ color: '#5aad7a' }}>Refunded {b.refund.amountUsdc} USDC to {b.refund.to.slice(0, 8)}…</p>
-                <a href={EXPLORER_TX + b.refund.txHash} target="_blank" rel="noopener noreferrer" className="mono break-all underline" style={{ color: 'var(--ink-2)' }}>{b.refund.txHash}</a>
-                <p style={{ color: 'var(--muted)' }}>By {b.refund.processedBy.slice(0, 8)}… · block time {formatIst(b.refund.at)} · recorded {formatIst(b.refund.recordedAt)}</p>
-              </div>
-            )}
+            {b.cancelReason && <p className="text-[12px]" style={{ color: 'var(--subtle)' }}>Reason: {b.cancelReason}</p>}
+            <MerchantRefund booking={b} shopWallet={shopWallet} onDone={() => void refresh()} />
           </div>
         ))}
+        <h3 className="display font-bold text-lg pt-1" style={{ color: 'var(--ink)' }}>Refunds completed ({refunded.length})</h3>
+        {refunded.length === 0 && <p className="text-[14px]" style={{ color: 'var(--subtle)' }}>None yet.</p>}
+        {refunded.map(b => <HistoryRow key={b.id} b={b} />)}
+      </section>
+
+      <section aria-labelledby="hist-h" className="flex flex-col gap-3">
+        <h3 id="hist-h" className="display font-bold text-lg" style={{ color: 'var(--ink)' }}>Booking history ({history.length})</h3>
+        <p className="text-[12px]" style={{ color: 'var(--subtle)' }}>Every booking, newest activity first, with its latest status and timestamps (India time).</p>
+        {history.length === 0 && !data.isLoading && <p className="text-[14px]" style={{ color: 'var(--subtle)' }}>No bookings yet.</p>}
+        {history.map(b => <HistoryRow key={b.id} b={b} />)}
       </section>
 
       <MerchantFeedback />
