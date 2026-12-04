@@ -96,6 +96,12 @@ function Form({ initial, page, onDone }: { initial: FeedbackCategory; page: stri
             {result.emailSent ? t('help.emailSent') : t('help.emailNotSent')}
           </p>
           {!result.emailSent && <p className="text-[13px]" style={{ color: 'var(--ink-2)' }}>{t('help.emailWhy')}</p>}
+          {!result.emailSent && result.emailError && (
+            <p className="text-[12px] break-words" style={{ color: 'var(--muted)' }}>
+              {t('help.emailProvider')}: &ldquo;{result.emailError}&rdquo;
+            </p>
+          )}
+          {!result.emailSent && result.emailDomainRequired && <p className="text-[12px] font-semibold" style={{ color: 'var(--accent)' }}>{t('help.emailDomain')}</p>}
         </div>
         <button onClick={onDone} className="mt-2 w-full rounded-xl text-[15px] font-bold" style={{ minHeight: '52px', background: 'var(--platinum-gradient)', color: '#06130E' }}>
           {t('help.done')}

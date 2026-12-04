@@ -7,6 +7,7 @@
  * optional step: the response says `saved` and `emailSent` independently, and `emailSent`
  * is true only after the email provider accepted the message.
  */
+import { ensureFeedbackSchema } from './schema.js'
 import { createHmac, randomBytes } from 'node:crypto'
 import type { Deps } from './deps.js'
 import { HttpError, json, readJson } from './http.js'
@@ -44,6 +45,9 @@ function senderHash(req: Request, secret: string): string {
   const fwd = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown'
   return createHmac('sha256', secret).update(`feedback:${fwd}`).digest('hex').slice(0, 32)
 }
+
+/** Resend's built-in test sender: needs no domain, but Resend only delivers it to the account owner's own address. */
+const DEFAULT_SENDER = 'NaiKiDukaan <onboarding@resend.dev>'
 
 export async function submitFeedback(req: Request, wallet: string | null, deps: Deps): Promise<Response> {
   const { sql, config, mailer } = deps
@@ -84,7 +88,11 @@ export async function submitFeedback(req: Request, wallet: string | null, deps: 
   // never from the request body, so it cannot be faked.
   const includeWallet = body.includeWallet === true && wallet !== null
 
-  const emailConfigured = Boolean(config.feedbackTo && config.feedbackFrom && config.resendApiKey)
+  // Needs the existing Resend key and the fixed recipient. With no FEEDBACK_FROM_EMAIL the
+  // email goes out from Resend's own test sender, which Resend only lets reach the account
+  // owner's address: if Resend refuses, its exact answer is recorded and shown to the owner.
+  const emailConfigured = Boolean(config.feedbackTo && config.resendApiKey)
+  const sender = config.feedbackFrom ?? DEFAULT_SENDER
 
   // Rate limit by a keyed hash of the sender's network address (the address itself is never stored).
   const who = senderHash(req, config.sessionSecret)
@@ -99,13 +107,22 @@ export async function submitFeedback(req: Request, wallet: string | null, deps: 
   const walletValue = includeWallet ? wallet : null
 
   // 1. Save first. If this fails the sender is told the report was NOT saved.
-  await sql`
+  const insertReport = () => sql`
     insert into feedback_reports (id, category, title, description, steps, expected, actual, reply_email, booking_ref, wallet, tech)
     values (${reportId}, ${category}, ${title}, ${description}, ${steps || null}, ${expected || null}, ${actual || null},
             ${email || null}, ${bookingRef || null}, ${walletValue}, ${sql.json(tech)})`
+  try {
+    await insertReport()
+  } catch (e) {
+    // table missing (migration not run yet): create it from the fixed script, then retry once
+    if ((e as { code?: string })?.code !== '42P01' || !(await ensureFeedbackSchema(sql))) throw e
+    await insertReport()
+  }
 
   // 2. Optionally email it. A failure here never loses the report and is never reported as success.
   let emailStatus: 'sent' | 'failed' | 'not_configured' = 'not_configured'
+  let emailError: string | null = config.resendApiKey ? (config.feedbackTo ? null : 'FEEDBACK_TO_EMAIL is not set on the server.') : 'RESEND_API_KEY is not set on the server.'
+  let domainRequired = false
   if (emailConfigured) {
     const lines = [
       `Report ${reportId}`,
@@ -135,18 +152,27 @@ export async function submitFeedback(req: Request, wallet: string | null, deps: 
     )
     const result = await mailer.send({
       to: config.feedbackTo!,
-      from: config.feedbackFrom!,
+      from: sender,
       subject: `[NaiKiDukaan] ${CATEGORIES[category]}: ${title}`.slice(0, 150),
       text: lines.join('\n'),
       replyTo: email || undefined,
     })
     emailStatus = result.ok ? 'sent' : 'failed'
+    if (!result.ok) {
+      emailError = result.providerError ?? (result.reason === 'unreachable' ? 'Could not reach the email provider.' : 'The email provider refused the message.')
+      domainRequired = result.status === 403 && /verif|own email|testing emails|domain/i.test(emailError)
+    } else {
+      emailError = null
+    }
   }
   await sql`
-    update feedback_reports set email_status = ${emailStatus}, emailed_at = ${emailStatus === 'sent' ? deps.now() : null}, updated_at = now()
+    update feedback_reports set email_status = ${emailStatus}, email_error = ${emailError}, emailed_at = ${emailStatus === 'sent' ? deps.now() : null}, updated_at = now()
     where id = ${reportId}`
 
-  return json({ saved: true, reportId, emailSent: emailStatus === 'sent', emailStatus })
+  // The customer gets Resend's wording with any email address removed (a refusal can name the
+  // admin address). The exact text is kept in the owner-only report.
+  const publicError = emailStatus === 'failed' && emailError ? emailError.replace(/[^\s<>()"',;]+@[^\s<>()"',;]+/g, '[address hidden]') : null
+  return json({ saved: true, reportId, emailSent: emailStatus === 'sent', emailStatus, emailError: publicError, emailDomainRequired: domainRequired })
 }
 
 // ---- shop owner: private list of saved reports ------------------------------------------------
@@ -168,6 +194,7 @@ function reportDto(r: Record<string, unknown>) {
     tech: (r.tech ?? {}) as Record<string, string>,
     status: String(r.status),
     emailStatus: String(r.email_status),
+    emailError: (r.email_error as string | null) ?? null,
     createdAt: new Date(r.created_at as string).toISOString(),
   }
 }

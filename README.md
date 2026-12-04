@@ -156,11 +156,9 @@ Names only, never values. `.env` is gitignored: do not commit it. See `.env.exam
 
 **Help & Feedback email (server only; optional, reports are saved and shown in the dashboard without it)**
 
-All three are needed to also email reports. With any missing, reports are still saved and the form says the email was not sent.
-
-- `RESEND_API_KEY`: API key from [Resend](https://resend.com), the email provider. Keep it secret.
-- `FEEDBACK_FROM_EMAIL`: the sender shown on report emails, for example `NaiKiDukaan <reports@yourdomain.com>`. It must be on a domain you have verified in Resend.
-- `FEEDBACK_TO_EMAIL`: the admin address that receives emailed reports. It stays on the server and is never shown on the site.
+- `RESEND_API_KEY`: API key from [Resend](https://resend.com). Keep it secret.
+- `FEEDBACK_TO_EMAIL`: the fixed admin address that receives emailed reports. It stays on the server and is never shown on the site.
+- `FEEDBACK_FROM_EMAIL` (optional): the sender, for example `NaiKiDukaan <reports@yourdomain.com>`, on a domain verified in Resend. If it is not set, reports are sent from Resend's own test sender (`onboarding@resend.dev`), which **Resend delivers only to the Resend account owner's own address**. If Resend refuses, the form shows "Email not sent" with Resend's wording (any address removed), the dashboard shows the exact error, and a verified sending domain is what lets you email any other address.
 
 **Website (public values; Vite ships these to the browser, all optional because the code has fallbacks)**
 
@@ -197,7 +195,7 @@ The address and transaction above come from the Arc Studio deployment record in 
 - **Profile photos** are stored in the database (a small re-encoded JPEG per customer). There is no photo moderation, and no way for customers to hide their photo from the shop for a booking they made.
 - **Old bookings:** bookings saved by earlier versions in a browser's local storage are not read and are not moved to the server, because their owner cannot be verified.
 - **Refunds are manual transfers** from the shop wallet (see [Refunds](#refunds)). Funds cannot be reversed automatically, and there is no automatic cancellation policy: a customer can release an unpaid hold, but only the shop cancels a paid booking.
-- **Feedback email needs a verified sender:** until `FEEDBACK_FROM_EMAIL` (on a domain verified in Resend), `RESEND_API_KEY` and `FEEDBACK_TO_EMAIL` are all set, reports are saved and readable in the dashboard but not emailed. Reports contain what the customer typed (and a wallet only if they chose to share it); they are kept until the owner deletes them in the database. Only a keyed hash and a timestamp are kept for the rate limit.
+- **Feedback email needs a verified sending domain for other recipients:** with `RESEND_API_KEY` and `FEEDBACK_TO_EMAIL` set but no verified domain, Resend only delivers to the Resend account owner's own address; anything else is refused and shown as "Email not sent". Reports are always saved and readable in the dashboard. Reports contain what the customer typed (and a wallet only if they chose to share it); they are kept until the owner deletes them in the database. Only a keyed hash and a timestamp are kept for the rate limit.
 - **Notifications are in-app only** (My Bookings). There is no email or SMS.
 - **Testnet only:** the app and contract run on Arc Testnet. Nothing here has been prepared or reviewed for mainnet.
 - The contract has had no independent audit and has no automated tests in this repository. It is not verified on Blockscout yet.

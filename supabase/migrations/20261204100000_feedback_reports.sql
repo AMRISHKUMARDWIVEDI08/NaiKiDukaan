@@ -5,8 +5,11 @@
 -- Personal data: reports can contain what the customer typed, an optional reply email and
 -- booking reference, and a wallet address ONLY when the customer ticked the box. The sender's
 -- network address is never stored here.
+--
+-- Safe to run more than once (the server also applies this exact script itself when the table
+-- is missing, see server/schema.ts).
 
-create table feedback_reports (
+create table if not exists feedback_reports (
   id            text primary key check (id ~ '^FB-[0-9A-F]{8}$'),
   category      text not null check (category in ('bug', 'payment', 'booking', 'suggestion')),
   title         text not null check (char_length(title) between 3 and 100),
@@ -27,7 +30,11 @@ create table feedback_reports (
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
 );
-create index feedback_reports_status_idx on feedback_reports (status, created_at desc);
+
+-- the email provider's exact answer when it refused the email (owner-only; never sent to the browser unredacted)
+alter table feedback_reports add column if not exists email_error text;
+
+create index if not exists feedback_reports_status_idx on feedback_reports (status, created_at desc);
 
 alter table feedback_reports enable row level security;
 

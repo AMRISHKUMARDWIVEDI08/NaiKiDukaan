@@ -24,6 +24,7 @@ interface Report {
   tech: Record<string, string>
   status: 'new' | 'read' | 'resolved'
   emailStatus: 'not_attempted' | 'not_configured' | 'sent' | 'failed'
+  emailError: string | null
   createdAt: string
 }
 
@@ -98,6 +99,12 @@ export function MerchantFeedback() {
             {r.tech.page ? `Page ${r.tech.page} · ` : ''}{r.tech.browser ?? ''} · {r.tech.device ?? ''} · v{r.tech.appVersion ?? '?'} · {r.tech.language ?? ''}
           </p>
           <p className="text-[12px]" style={{ color: 'var(--subtle)' }}><span className="mono">{r.id}</span> · {formatIst(r.createdAt)} · {EMAIL[r.emailStatus]}</p>
+          {r.emailError && r.emailStatus !== 'sent' && (
+            <p className="text-[12px] break-words rounded-lg px-2 py-1.5" style={{ background: 'rgba(224,107,107,0.1)', color: 'var(--ink-2)' }}>
+              <b>Email provider said (exact):</b> {r.emailError}
+              {/verif|own email|testing emails|domain/i.test(r.emailError) && ' A verified sending domain is required to email other addresses.'}
+            </p>
+          )}
           <div className="flex gap-2 pt-1">
             {(['read', 'resolved'] as const).filter(st => st !== r.status).map(st => (
               <button

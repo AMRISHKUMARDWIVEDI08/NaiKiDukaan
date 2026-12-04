@@ -84,38 +84,25 @@ Reports from the form are **saved in the `feedback_reports` table first** and sh
 
 To also receive reports by email, set up Resend as below. Without a verified sending domain the report is still saved and the form says the email was not sent.
 
-### Optional: email delivery through Resend
+### Email delivery through Resend
 
-The server can also email each saved report through [Resend](https://resend.com). Nothing is emailed until you set this up:
+The server emails each saved report through [Resend](https://resend.com), using only the variables below (no SMTP, no Gmail password):
 
-1. Create a Resend account and **verify a sending domain** (Resend dashboard > Domains > add the DNS records it shows). Per Resend's documentation, you can only send from an address on a verified domain; its shared test sender can deliver only to your own account email, so check their docs before relying on it.
-2. Create an API key (Resend dashboard > API Keys).
-3. In the Vercel project (Production), add these environment variables, then redeploy:
-   - `RESEND_API_KEY`: the key from step 2
-   - `FEEDBACK_FROM_EMAIL`: for example `NaiKiDukaan <reports@yourdomain.com>` (an address on the verified domain)
-   - `FEEDBACK_TO_EMAIL`: the admin address that should receive reports
-4. Apply the database migrations (`bun run db:migrate`). `feedback_attempts` holds only a keyed hash of the sender's network address and a timestamp for rate limiting; `feedback_reports` holds the saved reports.
+| Variable | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | Your existing Resend API key. |
+| `FEEDBACK_TO_EMAIL` | The fixed admin recipient. Stays on the server. |
+| `FEEDBACK_FROM_EMAIL` | Optional sender on a domain you verified in Resend. |
 
-Behaviour: the server validates every field, ignores submissions that fill the hidden honeypot field, allows 5 reports per hour per sender (and 60 per hour in total), saves the report, and then tries the email. It reports the email as sent only after Resend accepts the message. With any of the three variables missing, the report is saved and the form says the email was not sent. The wallet address is added only when the customer ticks the box while signed in, and it is read from the server session, not from the request.
+- If `FEEDBACK_FROM_EMAIL` is not set, the server sends from Resend's test sender `NaiKiDukaan <onboarding@resend.dev>`. Resend only delivers that sender to the **Resend account owner's own email address**. If `FEEDBACK_TO_EMAIL` is that address, email works with no domain; if not, Resend refuses.
+- To email any other address you need a **verified sending domain** (Resend dashboard, Domains), then set `FEEDBACK_FROM_EMAIL` to an address on it.
+- The reply email the customer typed is set as the email's Reply-To.
+- The form shows "Report saved" and, separately, "Email sent" or "Email not sent". "Email sent" appears only when Resend accepts the message. A refusal shows Resend's wording with any address removed; the exact error is stored on the report and shown only to the shop owner under Feedback reports.
+- `GET /api/health` shows `feedbackEmail` and `feedbackEmailSetup` (yes/no for the key and recipient, and whether the sender is `custom` or `resend-test-sender`).
 
-Not done here: no test email was sent, and no email credentials exist in this repository.
+### The feedback table creates itself
 
-### How verification works
-
-- **Sign-in:** the server issues a one-time code, the wallet signs a readable EIP-4361 message (no funds, no private key), the server checks the signature, the site address, the chain (5042002) and the code, and sets a signed HTTP-only cookie.
-- **Owner access:** the dashboard role comes from the server-side owner list and the verified wallet, never from anything the browser sends.
-- **Payment:** the server reads the transaction on Arc Testnet and requires a successful transaction with a USDC (`0x3600…0000`) Transfer event from the customer's signed-in wallet to the shop wallet for exactly the booking total. A transaction hash can be linked to only one booking.
-- **Refund:** the server requires a successful USDC transfer of exactly the paid amount to the customer's payer wallet, sent from the shop wallet, in a block at or after the payment. Until then the booking stays Refund pending.
-
-### Local development and tests
-
-```bash
-bun run db:migrate   # needs DATABASE_URL (a local Postgres works)
-bun run server       # API on port 3001; `bun run dev` proxies /api to it
-bun run test:api     # integration test against a local database
-```
-
-The integration test covers sign-in, privacy between customers, simultaneous bookings of one slot, payment and refund verification (with a stand-in for the chain, no real funds), hold expiry, and owner-only access. The server's Arc Testnet transfer check and signature check were also run against the real network, read-only, using an existing historical USDC transfer.
+If `feedback_reports` is missing, the server creates it from the exact script in `supabase/migrations/20261204100000_feedback_reports.sql` the first time a report is saved or `/api/health` is called. The script is safe to run again, so you can also run the migration yourself.
 
 ## Contract: NaiKiDukaanTreasury
 

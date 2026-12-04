@@ -11,7 +11,16 @@ export interface MailMessage {
   replyTo?: string
 }
 
-export type MailResult = { ok: true; id: string | null } | { ok: false; reason: 'rejected' | 'unreachable' }
+export type MailResult =
+  | { ok: true; id: string | null }
+  | {
+      ok: false
+      reason: 'rejected' | 'unreachable'
+      /** HTTP status Resend answered with, when it answered */
+      status?: number
+      /** Resend's own error text, exactly as returned (owner-only: it can echo addresses) */
+      providerError?: string
+    }
 
 export interface Mailer {
   send(msg: MailMessage): Promise<MailResult>
@@ -34,9 +43,11 @@ export function createResendMailer(apiKey: string): Mailer {
           signal: AbortSignal.timeout(10_000),
         })
         if (!res.ok) {
-          // log the status only: the response body can echo addresses
+          // the body is kept only for the owner-only report record; logs get the status alone
+          const err = (await res.json().catch(() => ({}))) as { message?: unknown; name?: unknown }
+          const providerError = (typeof err.message === 'string' ? err.message : typeof err.name === 'string' ? err.name : `HTTP ${res.status}`).slice(0, 400)
           console.error(`Feedback email rejected by provider (HTTP ${res.status})`)
-          return { ok: false, reason: 'rejected' }
+          return { ok: false, reason: 'rejected', status: res.status, providerError }
         }
         const data = (await res.json().catch(() => ({}))) as { id?: string }
         return { ok: true, id: data.id ?? null }

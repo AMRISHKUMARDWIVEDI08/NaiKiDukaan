@@ -74,6 +74,10 @@ export interface FeedbackResult {
   /** true only if the email provider accepted the email; separate from `saved` */
   emailSent: boolean
   emailStatus: 'sent' | 'failed' | 'not_configured' | 'not_attempted'
+  /** the provider's own wording when it refused the email (any address removed); never set when sent */
+  emailError: string | null
+  /** true when the provider says a verified sending domain is needed */
+  emailDomainRequired: boolean
   reportId: string
 }
 

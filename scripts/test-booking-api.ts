@@ -60,7 +60,14 @@ const mailbox: { to: string; from: string; subject: string; text: string; replyT
 let mailFails = false
 const fakeMailer = {
   async send(m: (typeof mailbox)[number]) {
-    if (mailFails) return { ok: false as const, reason: 'rejected' as const }
+    if (mailFails) {
+      return {
+        ok: false as const,
+        reason: 'rejected' as const,
+        status: 403,
+        providerError: 'You can only send testing emails to your own email address (owner@example.test). To send emails to other recipients, please verify a domain at resend.com/domains.',
+      }
+    }
     mailbox.push(m)
     return { ok: true as const, id: 'test' }
   },
@@ -353,6 +360,11 @@ const down = await fb(anon, report, 9)
 assert.equal(down.status, 200); assert.equal(down.body.saved, true); assert.equal(down.body.emailSent, false); assert.equal(down.body.emailStatus, 'failed')
 const failedRow = (await sql`select email_status, emailed_at from feedback_reports where id = ${down.body.reportId}`)[0]
 assert.equal(failedRow.email_status, 'failed'); assert.equal(failedRow.emailed_at, null); ok('email provider failure: report is still SAVED, and email is reported as NOT sent')
+assert.equal(down.body.emailDomainRequired, true)
+assert.ok(String(down.body.emailError).includes('verify a domain')); assert.ok(!String(down.body.emailError).includes('owner@example.test')); assert.ok(String(down.body.emailError).includes('[address hidden]'))
+ok('Resend refusal: the public answer carries the provider wording, hides any address, and says a verified domain is required')
+const exact = (await sql`select email_error from feedback_reports where id = ${down.body.reportId}`)[0].email_error as string
+assert.ok(exact.includes('owner@example.test')); ok('the exact Resend error is stored for the owner')
 mailFails = false
 
 const noMailConfig = createApp({ ...deps, config: { ...config, resendApiKey: null, feedbackFrom: null } })
@@ -361,6 +373,11 @@ const noCfg = await noMailConfig(new Request(`${ORIGIN}/api/feedback`, { method:
 const noCfgBody = (await noCfg.json()) as { saved?: boolean; emailSent?: boolean; emailStatus?: string; reportId?: string }
 assert.equal(noCfg.status, 200); assert.equal(noCfgBody.saved, true); assert.equal(noCfgBody.emailSent, false); assert.equal(noCfgBody.emailStatus, 'not_configured'); assert.equal(mailbox.length, mailCount)
 assert.equal((await sql`select email_status from feedback_reports where id = ${noCfgBody.reportId ?? ""}`)[0].email_status, 'not_configured'); ok('email not set up (no verified sender): report saved, "email sent" is false, nothing contacted')
+
+// no custom sender configured: the email goes out from Resend's own test sender, using the existing key only
+const noSenderApp = createApp({ ...deps, config: { ...config, feedbackFrom: null } })
+const noSender = await noSenderApp(new Request(`${ORIGIN}/api/feedback`, { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, ...ip(11) }, body: JSON.stringify(report) }))
+assert.equal(noSender.status, 200); assert.equal(mailbox[mailbox.length - 1].from, 'NaiKiDukaan <onboarding@resend.dev>'); ok('without FEEDBACK_FROM_EMAIL the existing Resend key sends from Resend\'s test sender (no new credentials)')
 
 // private admin view
 assert.equal((await anon.call('GET', '/api/merchant/feedback')).status, 403)
@@ -455,6 +472,23 @@ if (saved.d) process.env.DATABASE_URL = saved.d; if (saved.s) process.env.SESSIO
     ok('merchant and customer views show identical statuses')
   }
   assert.equal((await a.call('GET', '/api/merchant/bookings')).status, 403); ok('customer cannot call the owner list')
+}
+
+// self-healing: the table was never created in production
+{
+  const { readFileSync } = await import('node:fs')
+  const { FEEDBACK_REPORTS_SQL, resetEnsureForTests } = await import('../server/schema.js')
+  assert.equal(FEEDBACK_REPORTS_SQL.trim(), readFileSync(new URL('../supabase/migrations/20261204100000_feedback_reports.sql', import.meta.url), 'utf8').trim()); ok('server self-heal script is identical to the Supabase migration')
+  resetEnsureForTests()
+  await sql`drop table feedback_reports`
+  const hb = await (await app(new Request(`${ORIGIN}/api/health`))).json() as { ok: boolean; tables: Record<string, boolean>; feedbackEmailSetup: Record<string, unknown> }
+  assert.equal(hb.tables.feedback_reports, true); assert.equal(hb.ok, true); ok('health creates the missing feedback table and then reports healthy')
+  assert.deepEqual(hb.feedbackEmailSetup, { resendApiKey: true, recipient: true, sender: 'custom' }); ok('health reports which email pieces exist (yes/no only)')
+  resetEnsureForTests()
+  await sql`drop table feedback_reports`
+  const healed = await fb(anon, report, 12)
+  assert.equal(healed.status, 200); assert.equal(healed.body.saved, true)
+  assert.equal((await sql`select count(*)::int as n from feedback_reports where id = ${healed.body.reportId}`)[0].n, 1); ok('submitting a report with the table missing creates it and SAVES the report')
 }
 
 console.log(`\n${passed} checks passed`)
